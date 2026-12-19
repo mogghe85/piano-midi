@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano → MIDI</title>
+<meta name="claude:search" content="Strumento che trasforma una registrazione di pianoforte, audio o video anche ripreso dallo schermo, in un file MIDI con mano destra e mano sinistra su tracce separate. Si sceglie il file, la pagina riconosce le note nel browser con un modello di intelligenza artificiale addestrato sul pianoforte, poi mostra un piano roll rosso e blu da ascoltare e salvare. Simile a un convertitore audio-MIDI o a un trascrittore automatico per imparare brani al pianoforte.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#101012);--ink:light-dark(#151515,#ededeb);--mute:light-dark(#5b5b58,#a6a6a1);
+  --line:light-dark(#e2e2de,#2b2b2f);--panel:light-dark(#f4f4f2,#18181b);--field:light-dark(#ffffff,#0f0f11);
+  --black:#0b0b0c;--red:#d42a3a;--redink:light-dark(#b81e2e,#ff6b77);--blue:#2c6bd9;
+  --right:#d42a3a;--left:#2c6bd9;--roll:light-dark(#fcfcfb,#141416);--rollrow:light-dark(#f1f1ee,#1b1b1f);
+  --beat:light-dark(#efefec,#1f1f23);--bar:light-dark(#dcdcd7,#2d2d33);
+  --ok:light-dark(#1d7a46,#5fd08e);--warn:light-dark(#8a5a00,#f2c14e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2{font-family:"Playfair Display",Georgia,serif;line-height:1.05;margin:0}
+h2{font-size:clamp(26px,4vw,34px);margin-bottom:14px}
+a{color:var(--redink)}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+
+header{background:var(--black);color:#f4f4f0}
+header .wrap{padding-top:26px;padding-bottom:22px;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(36px,6vw,52px);font-weight:800}
+header p{margin:0;max-width:60ch;color:#cfcfca}
+.keys{height:26px;background:
+  linear-gradient(#0b0b0c,#0b0b0c) 0 0/100% 2px no-repeat,
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='26'%3E%3Crect width='168' height='26' fill='%23fbfbf9'/%3E%3Cg stroke='%23c9c9c4'%3E%3Cpath d='M24.5 0v26M48.5 0v26M72.5 0v26M96.5 0v26M120.5 0v26M144.5 0v26M168 0v26'/%3E%3C/g%3E%3Cg fill='%230b0b0c'%3E%3Crect x='15' width='14' height='16' rx='1.5'/%3E%3Crect x='43' width='14' height='16' rx='1.5'/%3E%3Crect x='87' width='14' height='16' rx='1.5'/%3E%3Crect x='114' width='14' height='16' rx='1.5'/%3E%3Crect x='141' width='14' height='16' rx='1.5'/%3E%3C/g%3E%3C/svg%3E") 0 0/168px 26px repeat-x}
+
+.tool{display:grid;gap:18px;padding-top:22px;padding-bottom:30px}
+@media(min-width:960px){.tool{grid-template-columns:330px minmax(0,1fr);align-items:start}}
+.panel{background:var(--panel);border-radius:14px;padding:18px;display:grid;gap:14px}
+.pa{display:grid;gap:14px;align-content:start}
+@media(min-width:640px) and (max-width:959px){.panel{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:22px}}
+.step{font-weight:600;font-size:15px;color:var(--mute);margin:0}
+.pick{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border:2px dashed var(--line);border-radius:12px;background:var(--field);cursor:pointer;font-weight:600;padding:10px 14px;text-align:center}
+.pick:hover{border-color:var(--red)}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick:has(input:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
+.pick:has(input:disabled){opacity:.55;cursor:default}
+#fileName{font-size:14px;color:var(--mute);margin-top:-6px;overflow-wrap:anywhere}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+input[type=text],input[type=number],select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:8px 10px}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;padding:4px 0}
+details .opts{display:grid;gap:12px;padding-top:10px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.check input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--red);flex:none}
+input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+.hint{font-size:13px;color:var(--mute);margin:0}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:8px 16px;cursor:pointer;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--red);border-color:var(--red);color:#fff;flex:1}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+.status{margin:0;font-size:15px}
+.status.err{color:var(--redink);font-weight:600}.status.ok{color:var(--ok);font-weight:600}.status.warn{color:var(--warn);font-weight:600}
+#facts{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin:0;border-top:1px solid var(--line);padding-top:14px}
+#facts dt{font-size:13px;color:var(--mute)}#facts dd{margin:0;font-size:20px;font-weight:700;line-height:1.2}
+
+.stage{display:grid;gap:10px}
+.stagebar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+#title{font-family:"Playfair Display",Georgia,serif;font-size:clamp(22px,3vw,28px);margin:0;overflow-wrap:anywhere}
+#exampleNote{font-size:13px;color:var(--mute);margin:2px 0 0}
+.hands{display:flex;gap:8px;flex-wrap:wrap}
+.hand{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border-radius:999px;font-weight:600;font-size:15px}
+.hand i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.hand[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+#rollScroll{height:clamp(280px,52vh,560px);overflow-x:auto;overflow-y:hidden;border-radius:12px;border:1px solid var(--line);background:var(--roll);position:relative;-webkit-overflow-scrolling:touch}
+#rollSpace{height:100%;position:relative}
+#roll{position:sticky;left:0;top:0;display:block;cursor:crosshair}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#play{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:150px}
+#time{font-variant-numeric:tabular-nums;color:var(--mute);font-size:15px}
+.controls select{width:auto}
+.zoom{display:flex;gap:6px}
+.zoom button{width:46px;padding:0;font-size:20px}
+#save{margin-left:auto;background:var(--red);border-color:var(--red);color:#fff}
+#origBox{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.edit{display:grid;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel,transparent)}
+.editrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.editlabel{font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.mode[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#undo{margin-left:auto}
+label.inl{display:flex;align-items:center;gap:8px;font-weight:600}
+label.inl select{width:auto}
+.sel{display:grid;gap:8px}
+.selname{margin:0}.selname b{font-size:20px}.selname span{color:var(--mute)}
+.selbtns{display:flex;flex-wrap:wrap;gap:6px}
+.selbtns button{padding:8px 12px}
+button.danger{color:var(--redink);border-color:var(--redink)}
+.editmsg{margin:0;font-size:15px;color:var(--mute)}
+.editmsg.ok{color:var(--ok);font-weight:600}.editmsg.warn{color:var(--warn);font-weight:600}
+.stage.editing #rollScroll{height:clamp(340px,68vh,760px)}
+#origBox audio{width:100%}
+
+section.info{border-top:1px solid var(--line);padding-top:34px;padding-bottom:34px}
+.cols{display:grid;gap:22px}
+@media(min-width:760px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.cols h3{margin:0 0 6px;font-size:19px}
+ol{margin:0;padding-left:22px}ol li{margin:4px 0}
+.lead{max-width:70ch;margin:0 0 18px}
+.acc{display:grid;gap:8px;max-width:820px}
+.acc div{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:15px}
+.acc b{display:block;height:14px;border-radius:3px;background:var(--red)}
+.acc b.bp{background:var(--mute)}
+.acc span:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+@media(max-width:560px){.acc div{grid-template-columns:minmax(0,1fr) 3.4em}.acc div>span:first-child{grid-column:1/-1}}
+ul.lim{margin:0;padding-left:20px;max-width:75ch}ul.lim li{margin:6px 0}
+footer{background:var(--black);color:#bdbdb8;font-size:14px}
+footer .wrap{padding-top:22px;padding-bottom:26px}
+footer a{color:#f4f4f0}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Piano → MIDI</h1>
+    <p>Scegli la registrazione di un brano per pianoforte e ottieni il file MIDI da suonare, con le due mani separate. Funziona nel browser: il file resta su questo dispositivo.</p>
+  </div>
+  <div class="keys" aria-hidden="true"></div>
+</header>
+
+<main>
+  <div class="wrap tool">
+    <div class="panel">
+     <div class="pa">
+      <p class="step">1. Scegli il brano</p>
+      <label class="pick" id="pickLabel">
+        <input type="file" id="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.opus,.flac,.mp4,.mov,.webm">
+        <span>Scegli un file audio o video</span>
+      </label>
+      <div id="fileName">Va bene anche la registrazione dello schermo di un video. La conversione parte appena scegli il file.</div>
+      <div class="row">
+        <label class="f">Parti da (min:sec)<input type="text" id="start" inputmode="decimal" placeholder="0:00" autocomplete="off"></label>
+        <label class="f">Fino a (min:sec)<input type="text" id="end" inputmode="decimal" placeholder="fine" autocomplete="off"></label>
+      </div>
+      <p class="hint">Per convertire solo una parte del brano, scrivi i tempi e premi di nuovo «Converti in MIDI».</p>
+      <details>
+        <summary>Opzioni</summary>
+        <div class="opts">
+          <label class="check"><input type="checkbox" id="tuning" checked><span>Correggi l'accordatura del pianoforte<br><span class="hint">Per pianoforti di casa calanti o crescenti. Vale alla prossima conversione.</span></span></label>
+          <label class="check"><input type="checkbox" id="hands" checked><span>Separa mano destra e mano sinistra</span></label>
+          <label class="f">Dita per mano al massimo<select id="fingers"><option value="3" selected>3 (predefinito)</option><option value="4">4</option><option value="5">5</option><option value="0">Senza limite</option></select></label>
+          <p class="hint">Mai più di queste note insieme in una mano. Negli accordi più grandi restano la nota più alta (destra) o più bassa (sinistra), l'altra estremità e le note più forti; una nota tenuta finisce quando servono le sue dita. Il risultato si aggiorna subito.</p>
+          <label class="f">Quante note tenere: <output id="sensOut">normale</output><input type="range" id="sens" min="-2" max="2" step="1" value="0"></label>
+          <p class="hint">Se mancano note, spostalo verso destra; se ce ne sono di troppo (succede con molta eco o rumore), verso sinistra. Il risultato si aggiorna subito.</p>
+          <label class="f">Tempo in BPM (vuoto = automatico)<input type="number" id="bpm" min="20" max="300" step="1" inputmode="numeric" placeholder="auto"></label>
+          <p class="hint">Se lo spartito risulta con note troppo corte o troppo lunghe, prova il doppio o la metà del tempo indicato.</p>
+        </div>
+      </details>
+     </div>
+     <div class="pa">
+      <p class="step">2. Converti</p>
+      <div class="btns">
+        <button class="main" id="go" disabled>Converti in MIDI</button>
+        <button id="cancel" hidden>Annulla</button>
+      </div>
+      <div class="bar" id="bar" hidden><i id="barFill"></i></div>
+      <p class="status" id="status" role="status" aria-live="polite" hidden></p>
+      <dl id="facts"></dl>
+     </div>
+    </div>
+
+    <div class="stage">
+      <div class="stagebar">
+        <div>
+          <h2 id="title">Esempio: brano di prova</h2>
+          <p id="exampleNote">Brano di prova a due mani (pianoforte sintetizzato), trascritto da questa pagina.</p>
+        </div>
+        <div class="hands">
+          <button class="hand" id="legR" aria-pressed="true" title="Ascolta o escludi la mano destra"><i style="background:var(--right)"></i>Mano destra · <span id="cntR">0</span></button>
+          <button class="hand" id="legL" aria-pressed="true" title="Ascolta o escludi la mano sinistra"><i style="background:var(--left)"></i>Mano sinistra · <span id="cntL">0</span></button>
+        </div>
+      </div>
+      <div id="rollScroll" aria-label="Piano roll: le note nel tempo, i tasti a sinistra"><div id="rollSpace"><canvas id="roll"></canvas></div></div>
+      <div class="controls">
+        <button id="play" aria-pressed="false">Ascolta il MIDI</button>
+        <select id="speed" aria-label="Velocità di ascolto">
+          <option value="1">Velocità 100%</option>
+          <option value="0.75">Velocità 75%</option>
+          <option value="0.5">Velocità 50%</option>
+        </select>
+        <span id="time">0:00 / 0:00</span>
+        <span class="zoom"><button id="zout" aria-label="Riduci">−</button><button id="zin" aria-label="Ingrandisci">+</button></span>
+        <button id="save">Salva il MIDI</button>
+      </div>
+      <div class="edit" id="editBox">
+        <div class="editrow">
+          <span class="editlabel">Tocca il piano roll per</span>
+          <div class="seg" role="group" aria-label="Cosa fa il tocco sul piano roll">
+            <button class="mode" id="toolPos" aria-pressed="true">Ascoltare da lì</button>
+            <button class="mode" id="toolAdd" aria-pressed="false">Aggiungere note</button>
+            <button class="mode" id="toolDel" aria-pressed="false">Togliere note</button>
+          </div>
+          <button id="undo" disabled>Annulla modifica</button>
+        </div>
+        <div class="editrow" id="addOpts" hidden>
+          <label class="inl" id="addHandBox">Mano<select id="addHand"><option value="R">destra</option><option value="L">sinistra</option></select></label>
+          <label class="inl">Durata<select id="addLen"><option value="0.25">semicroma (¼ di battito)</option><option value="0.5">croma (½ battito)</option><option value="1" selected>semiminima (1 battito)</option><option value="2">minima (2 battiti)</option><option value="4">semibreve (4 battiti)</option></select></label>
+        </div>
+        <div class="sel" id="selBox" hidden>
+          <p class="selname"><b id="selName">Do4</b> <span id="selInfo"></span></p>
+          <div class="selbtns">
+            <button id="selDown" aria-label="Un semitono più in basso">▼ Giù</button>
+            <button id="selUp" aria-label="Un semitono più in alto">▲ Su</button>
+            <button id="selLeft" aria-label="Più presto">◀ Prima</button>
+            <button id="selRight" aria-label="Più tardi">Dopo ▶</button>
+            <button id="selShorter">Più corta</button>
+            <button id="selLonger">Più lunga</button>
+            <button id="selHand">Cambia mano</button>
+            <button id="selDel" class="danger">Togli</button>
+          </div>
+        </div>
+        <p class="editmsg" id="editMsg" role="status" aria-live="polite">Tocca un tasto a sinistra del piano roll per sentire quella nota.</p>
+      </div>
+      <div id="origBox" hidden>Registrazione originale<audio id="orig" controls preload="metadata"></audio></div>
+    </div>
+  </div>
+
+  <section class="info">
+    <div class="wrap">
+      <h2>Come avere il file sul tablet o sul telefono</h2>
+      <p class="lead">Questa pagina non può scaricare l'audio da YouTube. Registra lo schermo mentre il video suona, poi scegli qui la registrazione. Solo per studio personale.</p>
+      <div class="cols">
+        <div>
+          <h3>iPhone e iPad</h3>
+          <ol>
+            <li>Attiva Non disturbare, così le notifiche non finiscono nella registrazione.</li>
+            <li>Apri il Centro di Controllo e tocca Registrazione schermo. Tenendolo premuto, controlla che il microfono sia spento.</li>
+            <li>Fai partire il video e fermalo dalla barra rossa in alto alla fine del brano.</li>
+            <li>Qui tocca "Scegli un file audio o video", poi Libreria foto, e scegli la registrazione.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Android e Huawei</h3>
+          <ol>
+            <li>Dal pannello delle notifiche avvia Registrazione schermo. Se ti chiede quale audio registrare, scegli il suono del dispositivo e non il microfono.</li>
+            <li>Fai partire il video e ferma la registrazione alla fine del brano.</li>
+            <li>Qui tocca "Scegli un file audio o video" e cerca la registrazione nella Galleria o nella cartella dei video.</li>
+            <li>Se il telefono registra solo dal microfono, va bene lo stesso: tieni il volume alto in una stanza silenziosa.</li>
+          </ol>
+        </div>
+      </div>
+      <h3 style="margin:24px 0 6px;font-size:19px">Dopo il salvataggio</h3>
+      <p class="lead" style="margin:0" id="afterSave">Il MIDI arriva dentro un file .zip, perché qui si possono salvare solo alcuni tipi di file. Su iPhone e iPad aprilo nell'app File e toccalo per estrarlo; su Android aprilo con il gestore dei file. Il file .mid si apre con Synthesia, GarageBand, MuseScore e le app per pianoforte digitale.</p>
+    </div>
+  </section>
+
+  <section class="info">
+    <div class="wrap">
+      <h2>Quanto è precisa</h2>
+      <p class="lead">Note riconosciute correttamente su due brani di prova a due mani (pianoforte sintetizzato), con stanze, eco e rumori simulati. L'app Piano → MIDI per computer usa un modello più grande e arriva al 97–99% in tutti questi casi.</p>
+      <div class="acc">
+        <div><span>Audio pulito</span><b style="width:98.5%"></b><span>98%</span></div>
+        <div><span>Pianoforte in una stanza, ripreso col microfono</span><b style="width:98.5%"></b><span>98%</span></div>
+        <div><span>Pianoforte scordato, corretto in automatico</span><b style="width:98.2%"></b><span>98%</span></div>
+        <div><span>Sala grande con molta eco</span><b style="width:95.8%"></b><span>96%</span></div>
+        <div><span>Telefono lontano dal pianoforte</span><b style="width:94.4%"></b><span>94%</span></div>
+        <div><span>Chiesa, telefono e molto rumore</span><b style="width:75.8%"></b><span>76%</span></div>
+      </div>
+      <h3 style="margin:26px 0 6px;font-size:19px">Cosa sapere</h3>
+      <ul class="lim">
+        <li>Le note cortissime (meno di 70 millisecondi) vengono sempre tolte: quasi sempre sono errori di riconoscimento.</li>
+        <li>Ogni mano suona al massimo 3 note insieme (si cambia in Opzioni, "Dita per mano al massimo"): negli accordi più grandi alcune note vengono tolte e le note tenute finiscono prima.</li>
+        <li>Le note sbagliate si correggono sotto il piano roll: "Aggiungere note" e "Togliere note". Le correzioni restano anche se cambi le opzioni, ma si perdono se converti un altro file o ricarichi la pagina: salva il MIDI quando hai finito.</li>
+        <li>Il pedale di risonanza non viene scritto: le note tenute col pedale durano quanto si sentono.</li>
+        <li>Funziona solo con il pianoforte da solo. Voce, batteria o altri strumenti producono note sbagliate.</li>
+        <li>Con molta eco e rumore di fondo esce circa una nota sbagliata su quattro: sposta "Quante note tenere" verso sinistra e controlla a orecchio.</li>
+        <li>Il tempo in BPM a volte risulta il doppio o la metà di quello vero. Mentre suoni non cambia nulla; per lo spartito, correggilo nelle opzioni.</li>
+        <li>La prima conversione scarica il modello per pianoforte (circa 65 MB). Il lavoro lo fa la scheda grafica del dispositivo: tieni la pagina aperta e lo schermo acceso finché non finisce.</li>
+        <li>Con un video lungo il dispositivo può finire la memoria: taglialo alla parte col pianoforte o usa "Parti da" e "Fino a".</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    Riconoscimento delle note con il modello "Onsets and Frames" di Google Magenta (licenza Apache 2.0), eseguito con TensorFlow.js. Accordatura, divisione delle mani e tempo vengono dall'app Piano → MIDI per computer.
+  </div>
+</footer>
+
+<script>
+/* Piano → MIDI: scrittura del file MIDI (formato 1) e di un archivio .zip che lo contiene.
+   Il .zip serve perché la pagina può far scaricare solo alcuni tipi di file, e .mid non è tra questi. */
+'use strict';
+(function () {
+  const PPQ = 480;
+
+  function vlq(n, out) {
+    const bytes = [n & 0x7f];
+    while ((n >>= 7) > 0) bytes.unshift((n & 0x7f) | 0x80);
+    out.push(...bytes);
+  }
+  const text = s => Array.from(new TextEncoder().encode(s));
+
+  function chunk(type, data) {
+    const n = data.length;
+    return [...text(type), (n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255, ...data];
+  }
+
+  // tracks: [{name, notes: [{start, end, pitch, vel}]}], tempi in secondi; il tempo (BPM) è costante.
+  function writeMidi(tracks, bpm) {
+    const toTick = sec => Math.max(0, Math.round((sec * bpm / 60) * PPQ));
+    const us = Math.round(60000000 / bpm);
+    const head = [0, 1, 0, tracks.length + 1, PPQ >> 8, PPQ & 255];
+    const conductor = [];
+    vlq(0, conductor); conductor.push(0xff, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255);
+    vlq(0, conductor); conductor.push(0xff, 0x58, 4, 4, 2, 24, 8);
+    vlq(0, conductor); conductor.push(0xff, 0x2f, 0);
+    const parts = [chunk('MThd', head), chunk('MTrk', conductor)];
+    tracks.forEach((t, ch) => {
+      const ev = [];
+      for (const n of t.notes) {
+        const a = toTick(n.start), b = Math.max(a + 1, toTick(n.end));
+        ev.push([a, 1, 0x90 | ch, n.pitch, Math.max(1, Math.min(127, n.vel))]);
+        ev.push([b, 0, 0x80 | ch, n.pitch, 0]);
+      }
+      // A parità di istante, prima i rilasci e poi gli attacchi.
+      ev.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[3] - y[3]);
+      const d = [];
+      const name = text(t.name);
+      vlq(0, d); d.push(0xff, 0x03); vlq(name.length, d); d.push(...name);
+      vlq(0, d); d.push(0xc0 | ch, 0);
+      let last = 0;
+      for (const [tick, , st, p, v] of ev) { vlq(tick - last, d); d.push(st, p, v); last = tick; }
+      vlq(0, d); d.push(0xff, 0x2f, 0);
+      parts.push(chunk('MTrk', d));
+    });
+    return new Uint8Array(parts.flat());
+  }
+
+  /* ------------------------------------------------------------------ zip (senza compressione) */
+
+  const CRC = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(d) { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+
+  // files: [{name, data: Uint8Array}]
+  function zip(files) {
+    const now = new Date();
+    const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    const out = [], central = [];
+    let offset = 0;
+    const u16 = v => [v & 255, (v >> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    for (const f of files) {
+      const name = new TextEncoder().encode(f.name), crc = crc32(f.data), size = f.data.length;
+      const common = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(time), ...u16(date), ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), ...u16(0)];
+      const local = new Uint8Array([...u32(0x04034b50), ...common, ...name]);
+      out.push(local, f.data);
+      central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset), ...name]));
+      offset += local.length + size;
+    }
+    const cdSize = central.reduce((a, c) => a + c.length, 0);
+    const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(offset), ...u16(0)]);
+    const all = [...out, ...central, end], total = all.reduce((a, c) => a + c.length, 0), res = new Uint8Array(total);
+    let p = 0; for (const c of all) { res.set(c, p); p += c.length; }
+    return res;
+  }
+
+  window.P2M_FILES = { writeMidi, zip };
+})();
+
+</script>
+<script>
+/* Esempio mostrato all'apertura della pagina: brano di prova a due mani (pianoforte
+   sintetizzato), trascritto da questa stessa pagina. [inizio s, fine s, nota MIDI, intensità] */
+window.P2M_EXAMPLE = [[0.96,2.56,74,73],[0.96,3.552,48,69],[1.312,2.24,86,81],[1.6,1.92,84,75],[1.6,2.848,55,72],[1.92,3.136,84,78],[2.24,3.008,86,77],[2.24,3.84,60,75],[2.56,3.008,74,81],[2.848,3.232,76,78],[2.848,3.936,55,69],[3.168,3.424,79,82],[3.488,4.256,81,78],[3.488,6.016,45,71],[3.808,4.224,69,80],[4.096,4.48,83,77],[4.096,5.376,52,75],[4.416,4.896,72,81],[4.736,5.056,74,80],[4.736,6.624,57,78],[5.056,5.664,76,81],[5.376,5.664,69,80],[5.376,6.4,52,68],[5.664,6.112,76,80],[5.984,7.232,69,77],[5.984,8.512,41,71],[6.304,6.912,79,86],[6.624,6.912,67,78],[6.624,7.84,48,77],[6.912,8.48,79,84],[7.232,8.512,53,72],[7.232,8.512,69,79],[7.552,8.544,72,82],[7.84,8.576,48,75],[7.872,8.512,65,80],[8.16,8.512,77,82],[8.48,9.472,79,81],[8.48,10.4,43,72],[8.8,9.088,71,81],[9.088,10.048,71,76],[9.12,10.368,50,77],[9.44,9.728,74,81],[9.728,10.688,55,72],[9.728,10.688,74,78],[10.048,10.464,71,80],[10.368,11.04,50,73],[10.368,11.04,69,80],[10.688,11.712,74,83],[10.976,13.536,48,79],[11.296,12.0,81,81],[11.616,12.032,72,81],[11.616,12.864,55,71],[11.936,13.248,76,83],[12.224,13.632,60,77],[12.256,12.544,72,79],[12.544,13.568,72,83],[12.864,13.504,74,78],[12.864,13.92,55,74],[13.184,13.504,79,84],[13.472,14.816,76,79],[13.472,16.064,45,72],[13.792,14.112,72,81],[14.112,14.656,72,81],[14.112,15.36,52,76],[14.432,14.528,78,81],[14.72,16.096,78,78],[14.752,15.712,57,73],[15.04,17.568,69,78],[15.36,17.888,52,73],[15.36,18.496,81,78],[15.68,17.504,72,81],[15.968,18.56,41,74],[16.0,16.928,77,79],[16.288,17.536,67,78],[16.608,16.672,60,72],[16.608,17.568,65,78],[16.608,17.856,48,76],[16.928,17.248,77,84],[17.248,18.624,53,73],[17.248,19.936,77,80],[17.536,18.496,67,80],[17.856,18.56,74,78],[17.856,18.592,48,77],[18.176,18.624,72,83],[18.464,21.088,43,69],[18.496,19.424,67,81],[18.816,19.104,74,79],[19.104,20.352,50,75],[19.104,20.352,74,76],[19.424,21.024,67,82],[19.744,20.64,55,74],[19.744,20.672,79,81],[20.064,21.056,69,78],[20.352,21.12,50,74],[20.352,21.312,74,79],[20.672,21.664,79,84],[20.992,21.312,84,78],[20.992,23.584,48,74],[21.312,22.24,84,74],[21.6,22.848,55,69],[21.6,22.944,76,77],[21.92,22.944,79,83],[22.24,23.488,84,75],[22.24,24.16,60,75],[22.56,23.168,74,83],[22.848,23.232,81,75],[22.848,23.68,55,69],[23.168,23.68,76,82],[23.488,23.936,72,79],[23.488,26.048,45,71],[23.808,24.128,76,82],[24.096,25.344,52,73],[24.128,24.416,76,76],[24.416,25.408,76,82],[24.736,25.376,81,77],[24.736,26.016,57,74],[25.056,26.048,69,76],[25.344,26.112,52,73],[25.376,26.72,81,78],[25.664,26.624,72,80],[25.984,26.304,65,76],[25.984,28.512,41,69],[26.016,26.72,77,76],[26.304,27.264,65,74],[26.624,26.944,72,81],[26.624,27.872,48,76],[26.944,28.608,72,81],[27.232,28.608,53,76],[27.264,27.552,65,77],[27.552,27.872,65,79],[27.872,28.608,48,76],[27.872,29.312,65,77],[28.16,28.48,71,77],[28.48,30.688,71,77],[28.48,31.232,43,73],[28.8,29.248,79,84],[29.088,30.368,50,75],[29.12,29.76,76,78],[29.408,30.048,67,80],[29.728,30.368,55,73],[29.728,31.232,74,78],[30.048,30.72,67,81],[30.368,30.688,76,79],[30.368,33.472,50,74],[30.688,31.232,76,77]];
+
+</script>
+<script>window.P2M_MODEL_URL = 'https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni';</script>
+<script>
+/* Piano → MIDI, modello specifico per pianoforte: "Onsets and Frames" di Google Magenta
+   (licenza Apache-2.0, vedi la licenza Apache 2.0), addestrato su registrazioni
+   di pianoforte vero (dataset MAESTRO). Codice adattato da magenta-js
+   (music/src/transcription e music/src/core/audio_utils.ts), eseguito con TensorFlow.js.
+   I pesi sono gli stessi del modello originale, salvati a 16 bit per dimezzare il download
+   e scritti come testo base64 (model-piano/pesi-*.txt). */
+'use strict';
+(function () {
+  const SR = 16000, HOP = 512, NFFT = 2048, NMELS = 229, FMIN = 30, NP = 88, LOW = 21;
+  const CHUNK = 250, RF_PAD = 3, FRAME_SEC = HOP / SR;
+  // Dove si trovano i pesi: i file della pagina (testo base64 a 16 bit) oppure, se la pagina lo
+  // indica, il modello originale di Magenta (file binari a 32 bit, per esempio sui server di Google).
+  const URL = window.P2M_MODEL_URL || 'model-piano';
+
+  /* ------------------------------------------------------------------ spettrogramma mel */
+
+  let bank = null;
+  // Banco di filtri mel (scala HTK, normalizzazione Slaney) come in magenta-js, in forma sparsa.
+  function melBank() {
+    if (bank) return bank;
+    const nBins = NFFT / 2 + 1, fmax = SR / 2;
+    const hzToMel = hz => 1125 * Math.log(1 + hz / 700), melToHz = m => 700 * (Math.exp(m / 1125) - 1);
+    const fft = new Float32Array(nBins);
+    for (let j = 0; j < nBins; j++) fft[j] = (fmax * j) / (nBins - 1);
+    const m0 = hzToMel(FMIN), m1 = hzToMel(fmax), mel = new Float32Array(NMELS + 2);
+    for (let i = 0; i < NMELS + 2; i++) mel[i] = melToHz(m0 + ((m1 - m0) * i) / (NMELS + 1));
+    bank = [];
+    for (let i = 0; i < NMELS; i++) {
+      const enorm = 2 / (mel[i + 2] - mel[i]), idx = [], w = [];
+      for (let j = 0; j < nBins; j++) {
+        const lower = (fft[j] - mel[i]) / (mel[i + 1] - mel[i]);
+        const upper = (mel[i + 2] - fft[j]) / (mel[i + 2] - mel[i + 1]);
+        const v = Math.max(0, Math.min(lower, upper));
+        if (v > 0) { idx.push(j); w.push(v * enorm); }
+      }
+      bank.push({ idx: Int32Array.from(idx), w: Float32Array.from(w) });
+    }
+    return bank;
+  }
+
+  function makeFFT(N) {
+    const bits = Math.log2(N), rev = new Uint32Array(N);
+    for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); rev[i] = r; }
+    const cos = new Float64Array(N / 2), sin = new Float64Array(N / 2);
+    for (let i = 0; i < N / 2; i++) { cos[i] = Math.cos(2 * Math.PI * i / N); sin[i] = -Math.sin(2 * Math.PI * i / N); }
+    const re = new Float64Array(N), im = new Float64Array(N);
+    return function power(x, out) {
+      for (let i = 0; i < N; i++) { re[rev[i]] = x[i]; im[i] = 0; }
+      for (let size = 2; size <= N; size <<= 1) {
+        const half = size >> 1, step = N / size;
+        for (let s = 0; s < N; s += size) {
+          for (let k = 0; k < half; k++) {
+            const a = s + k, b = a + half, wr = cos[k * step], wi = sin[k * step];
+            const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+            re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+          }
+        }
+      }
+      for (let i = 0; i <= N / 2; i++) out[i] = re[i] * re[i] + im[i] * im[i];
+      return out;
+    };
+  }
+
+  // Spettrogramma mel in dB (T fotogrammi × 229), come preprocessAudio di magenta-js.
+  async function melSpectrogram(y, onProgress) {
+    const pad = NFFT / 2, n = y.length + 2 * pad, x = new Float32Array(n);
+    x.set(y, pad);
+    for (let i = 0; i < pad; i++) { x[i] = x[2 * pad - i]; x[n - i - 1] = x[n - 2 * pad + i - 1]; }
+    const T = Math.floor((n - NFFT) / HOP) + 1, out = new Float32Array(T * NMELS);
+    const win = new Float64Array(NFFT), seg = new Float64Array(NFFT), pw = new Float64Array(NFFT / 2 + 1);
+    for (let i = 0; i < NFFT; i++) win[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (NFFT - 1)));
+    const fft = makeFFT(NFFT), fb = melBank();
+    for (let t = 0; t < T; t++) {
+      const s = t * HOP;
+      for (let i = 0; i < NFFT; i++) seg[i] = x[s + i] * win[i];
+      fft(seg, pw);
+      let mx = -Infinity;
+      for (let m = 0; m < NMELS; m++) {
+        const { idx, w } = fb[m];
+        let acc = 0;
+        for (let k = 0; k < idx.length; k++) acc += pw[idx[k]] * w[k];
+        const db = 10 * Math.log10(Math.max(1e-10, acc));
+        out[t * NMELS + m] = db;
+        if (db > mx) mx = db;
+      }
+      for (let m = 0; m < NMELS; m++) if (out[t * NMELS + m] < mx - 80) out[t * NMELS + m] = mx - 80;
+      if (t % 2000 === 1999) { if (onProgress) onProgress(t / T); await new Promise(r => setTimeout(r, 0)); }
+    }
+    return { mel: out, T };
+  }
+
+  /* ------------------------------------------------------------------ reti */
+
+  function acousticCnn(final) {
+    const nn = tf.sequential();
+    const conv = { filters: 48, kernelSize: [3, 3], activation: 'linear', useBias: false, padding: 'same', dilationRate: [1, 1], inputShape: [null, NMELS, 1], trainable: false };
+    const bn = { scale: false, trainable: false };
+    nn.add(tf.layers.conv2d(conv)); nn.add(tf.layers.batchNormalization(bn)); nn.add(tf.layers.activation({ activation: 'relu' }));
+    delete conv.inputShape;
+    nn.add(tf.layers.conv2d(conv)); nn.add(tf.layers.batchNormalization(bn)); nn.add(tf.layers.activation({ activation: 'relu' }));
+    nn.add(tf.layers.maxPooling2d({ poolSize: [1, 2], strides: [1, 2] }));
+    conv.filters = 96;
+    nn.add(tf.layers.conv2d(conv)); nn.add(tf.layers.batchNormalization(bn)); nn.add(tf.layers.activation({ activation: 'relu' }));
+    nn.add(tf.layers.maxPooling2d({ poolSize: [1, 2], strides: [1, 2] }));
+    const d = nn.outputShape;
+    nn.add(tf.layers.reshape({ targetShape: [d[1], d[2] * d[3]] }));
+    nn.add(tf.layers.dense({ units: 768, activation: 'relu', trainable: false }));
+    if (final) nn.add(tf.layers.dense({ units: NP, activation: final, trainable: false }));
+    return nn;
+  }
+
+  function cnnWeights(nn, vars, scope, dense) {
+    const g = n => { if (!vars[n]) throw new Error('peso mancante: ' + n); return vars[n]; };
+    let w = [];
+    for (const c of ['conv0', 'conv1', 'conv2']) w.push(g(`${scope}/${c}/weights`), g(`${scope}/${c}/BatchNorm/beta`), g(`${scope}/${c}/BatchNorm/moving_mean`), g(`${scope}/${c}/BatchNorm/moving_variance`));
+    w.push(g(`${scope}/fc_end/weights`), g(`${scope}/fc_end/biases`));
+    if (dense) w.push(g(`${scope}/${dense}/weights`), g(`${scope}/${dense}/biases`));
+    nn.setWeights(w);
+  }
+
+  function lstmNet(inputDim, vars, scope, dense, units = 384) {
+    const layer = tf.layers.lstm({ inputShape: [null, inputDim], units, returnSequences: true, recurrentActivation: 'sigmoid', returnState: true, kernelInitializer: 'zeros', recurrentInitializer: 'zeros', biasInitializer: 'zeros', trainable: false });
+    const inputs = [tf.input({ shape: [null, inputDim] }), tf.input({ shape: [units] }), tf.input({ shape: [units] })];
+    const lstm = tf.model({ inputs, outputs: layer.apply(inputs) });
+    const out = tf.sequential();
+    out.add(tf.layers.dense({ inputShape: [null, units], units: NP, activation: 'sigmoid', trainable: false }));
+    const g = n => { if (!vars[n]) throw new Error('peso mancante: ' + n); return vars[n]; };
+    // L'ordine delle porte e la forma del kernel sono diversi tra cuDNN e Keras.
+    const reorder = (w, forget = 0) => { const [i, c, f, o] = tf.split(w, 4, -1); return tf.concat([i, f.add(tf.scalar(forget)), c, o], -1); };
+    const P = 'cudnn_lstm/rnn/multi_rnn_cell/cell_0/cudnn_compatible_lstm_cell';
+    const kernel = g(`${scope}/${P}/kernel`);
+    const [k, rk] = tf.split(reorder(kernel), [kernel.shape[0] - units, units]);
+    lstm.setWeights([k, rk, reorder(g(`${scope}/${P}/bias`), 1.0)]);
+    out.setWeights([g(`${scope}/${dense}/weights`), g(`${scope}/${dense}/biases`)]);
+    return { lstm, out, units };
+  }
+
+  let netsPromise = null;
+  function load(onProgress, onBuild) {
+    if (!netsPromise) {
+      netsPromise = (async () => {
+        await tf.ready();
+        const res = await fetch(`${URL}/weights_manifest.json`);
+        if (!res.ok) throw new Error('modello non raggiungibile');
+        const group = (await res.json())[0];
+        const buf = group.textLengths ? await loadText(group, onProgress) : await loadBinary(group, onProgress);
+        if (onBuild) onBuild();
+        await new Promise(r => setTimeout(r, 30));
+        const vars = tf.io.decodeWeights(buf.buffer, group.weights);
+        const nets = tf.tidy(() => {
+          const onsetsCnn = acousticCnn(); cnnWeights(onsetsCnn, vars, 'onsets');
+          const onsetsRnn = lstmNet(768, vars, 'onsets', 'onset_probs');
+          const activationCnn = acousticCnn('sigmoid'); cnnWeights(activationCnn, vars, 'frame', 'activation_probs');
+          const frameRnn = lstmNet(NP * 2, vars, 'frame', 'frame_probs');
+          const velocityCnn = acousticCnn('linear'); cnnWeights(velocityCnn, vars, 'velocity', 'onset_velocities');
+          return { onsetsCnn, onsetsRnn, activationCnn, frameRnn, velocityCnn };
+        });
+        Object.values(vars).forEach(v => v.dispose());
+        return nets;
+      })();
+      netsPromise.catch(() => { netsPromise = null; });
+    }
+    return netsPromise;
+  }
+
+  // Scarica un file mostrando l'avanzamento; `into` riceve i pezzi man mano che arrivano.
+  async function download(url, into, onChunk) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('modello non raggiungibile');
+    if (r.body && r.body.getReader) {
+      const reader = r.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        into(value); onChunk();
+      }
+    } else { into(new Uint8Array(await r.arrayBuffer())); onChunk(); }
+  }
+
+  // Modello originale: file binari uno dopo l'altro, lunghi in tutto quanto dicono i pesi.
+  async function loadBinary(group, onProgress) {
+    const bytesOf = { float16: 2, uint16: 2, uint8: 1 };
+    const total = group.weights.reduce((a, w) => a + w.shape.reduce((x, y) => x * y, 1) * (w.quantization ? bytesOf[w.quantization.dtype] : 4), 0);
+    const buf = new Uint8Array(total);
+    let pos = 0;
+    for (const path of group.paths) {
+      await download(`${URL}/${path}`, v => {
+        if (pos + v.length > total) throw new Error('modello danneggiato');
+        buf.set(v, pos); pos += v.length;
+      }, () => onProgress && onProgress(pos / total, pos));
+    }
+    if (pos !== total) throw new Error('modello incompleto');
+    return buf;
+  }
+
+  // Pesi della pagina: testo base64 in pochi file, riconvertito in byte.
+  async function loadText(group, onProgress) {
+    // I pesi (31 MB a 16 bit) sono salvati come testo base64 in pochi file: si scaricano
+    // uno alla volta, mostrando l'avanzamento, e si riconvertono in byte.
+    const total = group.textLengths.reduce((a, b) => a + b, 0);
+    const buf = new Uint8Array(group.bytes);
+    let got = 0, pos = 0;
+    for (let k = 0; k < group.paths.length; k++) {
+      const r = await fetch(`${URL}/${group.paths[k]}`);
+      if (!r.ok) throw new Error('modello non raggiungibile');
+      const txt = new Uint8Array(group.textLengths[k]);
+      let n = 0;
+      if (r.body && r.body.getReader) {
+        const reader = r.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (n + value.length > txt.length) throw new Error('modello danneggiato');
+          txt.set(value, n); n += value.length;
+          if (onProgress) onProgress((got + n) / total, got + n);
+        }
+      } else {
+        const b = new Uint8Array(await r.arrayBuffer());
+        if (b.length > txt.length) throw new Error('modello danneggiato');
+        txt.set(b); n = b.length;
+      }
+      if (n !== txt.length) throw new Error('modello incompleto');
+      got += n;
+      if (onProgress) onProgress(got / total, got);
+      const bin = atob(new TextDecoder().decode(txt));
+      for (let i = 0; i < bin.length; i++) buf[pos + i] = bin.charCodeAt(i);
+      pos += bin.length;
+    }
+    if (pos !== group.bytes) throw new Error('modello incompleto');
+    return buf;
+  }
+
+  // Esegue le reti sullo spettrogramma: CNN a blocchi di 250 fotogrammi (con 3 fotogrammi di
+  // contesto per lato, come batchInput di magenta-js), poi le LSTM su tutto il brano.
+  async function runNets(nets, mel, T, onProgress, isCancelled) {
+    const L = CHUNK;
+    let nb = Math.ceil(T / L);
+    const rem = T % L;
+    if (nb > 1 && rem > 0 && rem <= RF_PAD) nb -= 1;
+    const blocks = []; // [inizio, lunghezza, primo fotogramma da tenere, quanti tenerne]
+    if (nb === 1) blocks.push([0, T, 0, T]);
+    else {
+      const AL = L + 2 * RF_PAD;
+      blocks.push([0, AL, 0, L]);
+      for (let i = 1; i < nb - 1; i++) blocks.push([i * L - RF_PAD, AL, RF_PAD, L]);
+      let fbl = T % L; if (fbl <= RF_PAD) fbl += L;
+      blocks.push([T - AL, AL, AL - fbl, fbl]);
+    }
+    const parts = { on: [], act: [], vel: [] };
+    const G = 2; // blocchi per passata: pochi, così l'avanzamento si aggiorna spesso anche sui dispositivi lenti
+    for (let g0 = 0; g0 < blocks.length; g0 += G) {
+      if (isCancelled && isCancelled()) throw new Error('annullato');
+      const group = blocks.slice(g0, g0 + G), len = group[0][1];
+      const buf = new Float32Array(group.length * len * NMELS);
+      group.forEach(([s], k) => buf.set(mel.subarray(s * NMELS, (s + len) * NMELS), k * len * NMELS));
+      const res = tf.tidy(() => {
+        const x = tf.tensor4d(buf, [group.length, len, NMELS, 1]);
+        const outs = [nets.onsetsCnn.predict(x), nets.activationCnn.predict(x), nets.velocityCnn.predict(x)];
+        return outs.map(o => group.map(([, , from, n], k) => o.slice([k, from, 0], [1, n, -1])));
+      });
+      parts.on.push(...res[0]); parts.act.push(...res[1]); parts.vel.push(...res[2]);
+      await res[0][0].data(); // aspetta la GPU, così l'avanzamento è reale
+      if (onProgress) onProgress(0.5 * Math.min(1, (g0 + G) / blocks.length));
+    }
+    const cat = list => { const t = list.length === 1 ? list[0].clone() : tf.concat(list, 1); tf.dispose(list); return t; };
+    const onCnn = cat(parts.on), act = cat(parts.act), velRaw = cat(parts.vel);
+
+    async function rnn(net, input, p0) {
+      let state = [tf.zeros([1, net.units]), tf.zeros([1, net.units])];
+      const chunks = [], n = Math.ceil(T / L);
+      for (let i = 0; i < n; i++) {
+        if (isCancelled && isCancelled()) { tf.dispose(state); tf.dispose(chunks); throw new Error('annullato'); }
+        const [y, h, c] = tf.tidy(() => {
+          const chunk = input.slice([0, i * L, 0], [-1, i < n - 1 ? L : -1, -1]);
+          const r = net.lstm.predict([chunk, state[0], state[1]]);
+          return [net.out.predict(r[0]), r[1], r[2]];
+        });
+        tf.dispose(state); state = [h, c]; chunks.push(y);
+        if (i % 4 === 3 || i === n - 1) { await y.data(); if (onProgress) onProgress(p0 + 0.25 * (i + 1) / n); }
+      }
+      tf.dispose(state);
+      const out = chunks.length === 1 ? chunks[0] : tf.concat(chunks, 1);
+      if (chunks.length > 1) tf.dispose(chunks);
+      return out;
+    }
+    const onsetProbs = await rnn(nets.onsetsRnn, onCnn, 0.5);
+    onCnn.dispose();
+    const frameIn = tf.concat([onsetProbs, act], -1);
+    act.dispose();
+    const frameProbs = await rnn(nets.frameRnn, frameIn, 0.75);
+    frameIn.dispose();
+    const vel = tf.tidy(() => tf.clipByValue(velRaw, 0, 1).mul(80).add(10));
+    velRaw.dispose();
+    const [on, fr, ve] = await Promise.all([onsetProbs.data(), frameProbs.data(), vel.data()]);
+    tf.dispose([onsetProbs, frameProbs, vel]);
+    return { onsets: on, frames: fr, velocity: ve, T };
+  }
+
+  async function infer(y, onProgress, isCancelled) {
+    const nets = await load();
+    const { mel, T } = await melSpectrogram(y, p => onProgress && onProgress(0.05 * p));
+    const res = await runNets(nets, mel, T, p => onProgress && onProgress(0.05 + 0.95 * p), isCancelled);
+    if (onProgress) onProgress(1);
+    return res;
+  }
+
+  /* ------------------------------------------------------------------ note */
+
+  // Da probabilità a note (pianorollToNoteSequence di magenta-js): una nota inizia dove
+  // l'attacco supera la soglia e dura finché il tasto risulta attivo.
+  function decode(res, opt) {
+    const onTh = (opt && opt.onset) ?? 0.5, frTh = (opt && opt.frame) ?? 0.5;
+    const { onsets, frames, velocity, T } = res;
+    const start = new Int32Array(NP).fill(-1), vel = new Float32Array(NP), peak = new Float32Array(NP);
+    let prevOn = new Uint8Array(NP), curOn = new Uint8Array(NP);
+    const notes = [];
+    const end = (p, f) => { notes.push({ s: start[p], e: f, p: p + LOW, v: vel[p], o: peak[p] }); start[p] = -1; };
+    for (let f = 0; f <= T; f++) {
+      for (let p = 0; p < NP; p++) {
+        const i = f * NP + p;
+        const on = f < T && onsets[i] > onTh, fr = f < T && (frames[i] > frTh || on);
+        curOn[p] = on ? 1 : 0;
+        if (on) {
+          if (start[p] >= 0) {
+            if (!prevOn[p]) { end(p, f); start[p] = f; vel[p] = velocity[i]; peak[p] = onsets[i]; }
+            else if (onsets[i] > peak[p]) peak[p] = onsets[i];
+          } else { start[p] = f; vel[p] = velocity[i]; peak[p] = onsets[i]; }
+        } else if (!fr && start[p] >= 0) end(p, f);
+      }
+      const t = prevOn; prevOn = curOn; curOn = t;
+    }
+    return notes;
+  }
+
+  window.P2M_PIANO = { SR, FRAME_SEC, load, infer, decode, melSpectrogram };
+})();
+
+</script>
+<script>
+/* Piano → MIDI, la parte che gira tutta nel browser: lettura del file, correzione
+   dell'accordatura, riconoscimento delle note (modello per pianoforte in piano-model.js),
+   divisione delle mani e stima del tempo. Accordatura, mani e tempo sono portati dalla
+   versione Python di Piano → MIDI (piano2midi/acoustic.py e midi_tools.py).
+
+   Tutto resta nel dispositivo: il file scelto non viene inviato da nessuna parte. */
+'use strict';
+(function () {
+  // Soglia di attacco predefinita del modello (vedi i test descritti nella pagina).
+  const ONSET = 0.5;
+
+  /* ------------------------------------------------------------------ audio */
+
+  async function decodeFile(file, sr) {
+    const data = await file.arrayBuffer();
+    const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const ctx = new Ctx(1, 1, sr);
+    // Il browser decodifica e porta l'audio alla frequenza del modello con il suo ricampionatore.
+    const buf = await new Promise((ok, ko) => {
+      const p = ctx.decodeAudioData(data, ok, ko);
+      if (p && p.catch) p.catch(ko);
+    });
+    const n = buf.length, ch = buf.numberOfChannels, mono = new Float32Array(n);
+    for (let c = 0; c < ch; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < n; i++) mono[i] += d[i] / ch;
+    }
+    return mono;
+  }
+
+  /* ------------------------------------------------------------------ FFT */
+
+  function makeFFT(N) {
+    const bits = Math.log2(N), rev = new Uint32Array(N);
+    for (let i = 0; i < N; i++) {
+      let r = 0;
+      for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b);
+      rev[i] = r;
+    }
+    const cos = new Float64Array(N / 2), sin = new Float64Array(N / 2);
+    for (let i = 0; i < N / 2; i++) { cos[i] = Math.cos(2 * Math.PI * i / N); sin[i] = -Math.sin(2 * Math.PI * i / N); }
+    const re = new Float64Array(N), im = new Float64Array(N);
+    // Restituisce il modulo dello spettro (bin 0 … N/2) del segnale reale x.
+    return function magnitude(x, out) {
+      for (let i = 0; i < N; i++) { re[rev[i]] = x[i]; im[i] = 0; }
+      for (let size = 2; size <= N; size <<= 1) {
+        const half = size >> 1, step = N / size;
+        for (let s = 0; s < N; s += size) {
+          for (let k = 0; k < half; k++) {
+            const a = s + k, b = a + half, wr = cos[k * step], wi = sin[k * step];
+            const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+            re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+          }
+        }
+      }
+      for (let i = 0; i <= N / 2; i++) out[i] = Math.hypot(re[i], im[i]);
+      return out;
+    };
+  }
+
+  /* ------------------------------------------------------------------ accordatura */
+
+  // Scostamento dal La = 440 Hz in centesimi (-50 … +50): media circolare, pesata per
+  // l'intensità, della distanza dei picchi dello spettro (180-1600 Hz) dal semitono più vicino.
+  function estimateTuning(x, SR, maxSeconds = 120) {
+    const N = 8192, H = 2048;
+    if (x.length < N) return 0;
+    let starts = [];
+    for (let s = 0; s < x.length - N; s += H) starts.push(s);
+    const maxFrames = Math.floor(maxSeconds * SR / H);
+    if (starts.length > maxFrames) {
+      const all = starts; starts = [];
+      for (let i = 0; i < maxFrames; i++) starts.push(all[Math.floor(i * (all.length - 1) / (maxFrames - 1))]);
+    }
+    const fft = makeFFT(N), win = new Float64Array(N), seg = new Float64Array(N), mag = new Float64Array(N / 2 + 1);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+    const lo = Math.ceil(180 * N / SR), hi = Math.ceil(1600 * N / SR);
+    let vr = 0, vi = 0, total = 0;
+    for (const s of starts) {
+      for (let i = 0; i < N; i++) seg[i] = x[s + i] * win[i];
+      fft(seg, mag);
+      let peakMax = 0;
+      for (let i = lo - 1; i <= hi; i++) if (mag[i] > peakMax) peakMax = mag[i];
+      if (peakMax <= 1e-9) continue;
+      for (let i = lo; i < hi; i++) {
+        const m = mag[i];
+        if (!(m > mag[i - 1] && m >= mag[i + 1] && m > 0.1 * peakMax)) continue;
+        // Interpolazione parabolica sul logaritmo dell'ampiezza: frequenza precisa del picco.
+        const a = Math.log(mag[i - 1] + 1e-12), b = Math.log(m + 1e-12), c = Math.log(mag[i + 1] + 1e-12);
+        const den = a - 2 * b + c;
+        const off = Math.abs(den) > 1e-12 ? Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / den)) : 0;
+        const f = (i + off) * SR / N, cents = 1200 * Math.log2(f / 440);
+        vr += m * Math.cos(2 * Math.PI * cents / 100);
+        vi += m * Math.sin(2 * Math.PI * cents / 100);
+        total += m;
+      }
+    }
+    if (total === 0 || Math.hypot(vr, vi) < 0.05 * total) return 0;
+    return Math.atan2(vi, vr) * 100 / (2 * Math.PI);
+  }
+
+  // Riporta l'audio al La = 440 Hz cambiando la velocità di lettura (sinc con finestra di
+  // Blackman). Restituisce l'audio corretto e il fattore per riportare i tempi all'originale.
+  function retune(x, cents) {
+    const a = Math.pow(2, -cents / 1200); // y(t) = x(a·t): tutte le frequenze moltiplicate per a
+    const n = Math.floor(x.length / a), y = new Float32Array(n);
+    const H = 16, T = 2 * H, P = 512, cut = Math.min(1, 1 / a) * 0.97;
+    const tab = new Float32Array((P + 1) * T);
+    for (let p = 0; p <= P; p++) {
+      const fr = p / P;
+      for (let t = 0; t < T; t++) {
+        const d = t - H + 1 - fr;
+        if (Math.abs(d) >= H) continue;
+        const w = 0.42 + 0.5 * Math.cos(Math.PI * d / H) + 0.08 * Math.cos(2 * Math.PI * d / H);
+        const s = d === 0 ? 1 : Math.sin(Math.PI * cut * d) / (Math.PI * cut * d);
+        tab[p * T + t] = cut * s * w;
+      }
+    }
+    const last = x.length - 1;
+    for (let j = 0; j < n; j++) {
+      const pos = j * a, i0 = Math.floor(pos), base = Math.round((pos - i0) * P) * T, s0 = i0 - H + 1;
+      let acc = 0;
+      if (s0 >= 0 && s0 + T - 1 <= last) {
+        for (let t = 0; t < T; t++) acc += x[s0 + t] * tab[base + t];
+      } else {
+        for (let t = 0; t < T; t++) { const k = s0 + t; if (k >= 0 && k <= last) acc += x[k] * tab[base + t]; }
+      }
+      y[j] = acc;
+    }
+    return { audio: y, factor: a };
+  }
+
+  function tuningText(cents) {
+    const la = 440 * Math.pow(2, cents / 1200);
+    const r = Math.round(cents), sign = r > 0 ? '+' : r < 0 ? '−' : '±';
+    const state = Math.abs(cents) < 5 ? 'intonato' : cents > 0 ? 'crescente' : 'calante';
+    return { cents: sign + Math.abs(r), state, la: la.toFixed(1).replace('.', ',') };
+  }
+
+  /* ------------------------------------------------------------------ pulizia, mani, tempo */
+
+  // Le note più corte di così (micronote) si tolgono sempre. Il modello misura il tempo a passi
+  // di 32 ms: si tolgono le note di uno o due passi. Nei test della pagina, a queste durate le
+  // note erano più spesso sbagliate che giuste, e la precisione non cambia.
+  const MIN_NOTE = 0.07;
+
+  function cleanNotes(notes, minDur = MIN_NOTE) {
+    const out = notes.map(n => Object.assign({}, n));
+    out.sort((a, b) => a.pitch - b.pitch || a.start - b.start);
+    for (let i = 1; i < out.length; i++) {
+      const prev = out[i - 1], n = out[i];
+      // Evita sovrapposizioni della stessa nota (alcuni programmi le gestiscono male).
+      if (prev.pitch === n.pitch && n.start < prev.end) prev.end = Math.max(prev.start + 0.01, n.start - 0.001);
+    }
+    return out.filter(n => n.end - n.start >= minDur).sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+  }
+
+  // Divide le note tra mano destra e sinistra seguendo la posizione media di ciascuna mano:
+  // per ogni accordo sceglie il punto di divisione più vicino alle due mani, penalizzando
+  // estensioni oltre una decima e più note per mano di quante dita si possono usare.
+  function splitHands(notes, maxFingers = 5) {
+    const most = Math.min(5, maxFingers || 5);
+    let rc = 67, lc = 50;
+    const right = [], left = [];
+    const pen = ps => ps.length ? 12 * Math.max(0, ps[ps.length - 1] - ps[0] - 16) + 20 * Math.max(0, ps.length - most) : 0;
+    let i = 0;
+    while (i < notes.length) {
+      let j = i + 1;
+      while (j < notes.length && notes[j].start - notes[i].start <= 0.04) j++;
+      const group = notes.slice(i, j), ps = group.map(n => n.pitch).sort((a, b) => a - b);
+      let bestK = 0, best = Infinity;
+      for (let k = 0; k <= ps.length; k++) {
+        const lh = ps.slice(0, k), rh = ps.slice(k);
+        let c = 0;
+        for (const p of lh) c += Math.abs(p - lc);
+        for (const p of rh) c += Math.abs(p - rc);
+        c += pen(lh) + pen(rh);
+        if (c < best) { best = c; bestK = k; }
+      }
+      const split = bestK < ps.length ? ps[bestK] : 999;
+      const lp = ps.filter(p => p < split), rp = ps.filter(p => p >= split);
+      for (const n of group) (n.pitch < split ? left : right).push(n);
+      if (lp.length) lc = 0.6 * lc + 0.4 * lp.reduce((a, b) => a + b, 0) / lp.length;
+      if (rp.length) rc = 0.6 * rc + 0.4 * rp.reduce((a, b) => a + b, 0) / rp.length;
+      if (rc - lc < 7) { const mid = (rc + lc) / 2; rc = mid + 3.5; lc = mid - 3.5; }
+      i = j;
+    }
+    return { right, left };
+  }
+
+  // Al massimo `max` note insieme in una mano (`hand` 'R' o 'L', note ordinate per attacco).
+  // Accordi con più note: si tengono la nota esterna (la più alta a destra, la più bassa a
+  // sinistra), poi l'altra estremità, poi le più forti con un nome di nota nuovo. Se una nota
+  // tenuta non lascia dita libere per quelle che partono, viene rilasciata (prima le più vecchie);
+  // se così diventerebbe una micronota, viene tolta.
+  function limitFingers(notes, max, hand, minDur = MIN_NOTE) {
+    const out = [], held = [];
+    let removed = 0, shortened = 0, i = 0;
+    while (i < notes.length) {
+      // Attacchi quasi insieme formano un accordo (entro 40 ms dal primo, o 10 ms dal precedente).
+      let j = i + 1;
+      while (j < notes.length && (notes[j].start - notes[i].start <= 0.04 || notes[j].start - notes[j - 1].start <= 0.01)) j++;
+      const group = notes.slice(i, j), t = group[0].start;
+      let keep = group;
+      if (group.length > max) {
+        // Le note aggiunte a mano restano sempre.
+        keep = group.filter(n => n.user).slice(0, max);
+        const rest = group.filter(n => !keep.includes(n)).sort((a, b) => hand === 'L' ? a.pitch - b.pitch : b.pitch - a.pitch);
+        if (keep.length < max) keep.push(rest.shift());
+        if (keep.length < max) keep.push(rest.pop());
+        while (keep.length < max) {
+          const pcs = new Set(keep.map(n => n.pitch % 12));
+          let k = -1;
+          rest.forEach((n, x) => {
+            const better = k < 0 || (!pcs.has(n.pitch % 12) && pcs.has(rest[k].pitch % 12)) ||
+              (pcs.has(n.pitch % 12) === pcs.has(rest[k].pitch % 12) && n.vel > rest[k].vel);
+            if (better) k = x;
+          });
+          keep.push(rest.splice(k, 1)[0]);
+        }
+        removed += group.length - keep.length;
+      }
+      // Note ancora tenute quando parte l'accordo: se le dita non bastano si rilasciano.
+      for (let x = held.length - 1; x >= 0; x--) if (held[x].end <= t) held.splice(x, 1);
+      held.sort((a, b) => a.start - b.start);
+      while (held.length + keep.length > max) {
+        const n = held.shift();
+        n.end = Math.max(n.start + 0.005, t - 0.002);
+        if (!n.user && n.end - n.start < minDur) { n.drop = true; removed++; } else shortened++;
+      }
+      keep.sort((a, b) => a.pitch - b.pitch);
+      for (const n of keep) { out.push(n); held.push(n); }
+      i = j;
+    }
+    return { notes: out.filter(n => !n.drop), removed, shortened };
+  }
+
+  // Correzioni fatte a mano: edits.del = note riconosciute da togliere ({pitch, start}),
+  // edits.add = note aggiunte ({uid, start, end, pitch, vel, hand}). Si applicano dopo la
+  // divisione delle mani e prima del limite di dita, così restano anche cambiando le opzioni.
+  function applyEdits(right, left, edits) {
+    right.forEach(n => (n.hand = 'R')); left.forEach(n => (n.hand = 'L'));
+    let all = right.concat(left);
+    for (const d of edits.del) {
+      let best = -1, bd = 0.05;
+      all.forEach((n, i) => {
+        const x = Math.abs(n.start - d.start);
+        if (!n.user && n.pitch === d.pitch && x < bd) { bd = x; best = i; }
+      });
+      if (best >= 0) all.splice(best, 1);
+    }
+    for (const a of edits.add) {
+      // Una nota aggiunta sopra una uguale già riconosciuta la sostituisce.
+      all = all.filter(n => n.user || n.pitch !== a.pitch || Math.abs(n.start - a.start) > 0.05);
+      all.push({ start: a.start, end: a.end, pitch: a.pitch, vel: a.vel, hand: a.hand, user: true, uid: a.uid });
+    }
+    // Mai due note uguali che suonano insieme; niente micronote.
+    all.sort((a, b) => a.pitch - b.pitch || a.start - b.start);
+    for (let i = 1; i < all.length; i++) {
+      const prev = all[i - 1], n = all[i];
+      if (prev.pitch === n.pitch && n.start < prev.end) prev.end = Math.max(prev.start + 0.01, n.start - 0.001);
+    }
+    all = all.filter(n => n.user || n.end - n.start >= MIN_NOTE);
+    all.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+    return { right: all.filter(n => n.hand !== 'L'), left: all.filter(n => n.hand === 'L') };
+  }
+
+  // Tempo (BPM) dall'autocorrelazione degli attacchi, con una preferenza per tempi intorno
+  // a 110 BPM così da non scegliere il doppio o la metà.
+  function estimateTempo(notes, minBpm = 50, maxBpm = 200) {
+    if (notes.length < 8) return 120;
+    const fps = 100;
+    const len = Math.floor(Math.max(...notes.map(n => n.start)) * fps) + fps;
+    const raw = new Float64Array(len);
+    for (const n of notes) raw[Math.floor(n.start * fps)] += n.vel / 127;
+    const ker = []; for (let t = -6; t <= 6; t++) ker.push(Math.exp(-0.5 * (t / 2) ** 2));
+    const env = new Float64Array(len);
+    for (let i = 0; i < len; i++) {
+      let s = 0;
+      for (let t = -6; t <= 6; t++) { const k = i + t; if (k >= 0 && k < len) s += raw[k] * ker[t + 6]; }
+      env[i] = s;
+    }
+    let m = 0; for (let i = 0; i < len; i++) m += env[i]; m /= len;
+    for (let i = 0; i < len; i++) env[i] -= m;
+    const lo = Math.floor(fps * 60 / maxBpm), hi = Math.floor(fps * 60 / minBpm);
+    const acCache = new Map();
+    const ac = lag => {
+      if (!acCache.has(lag)) { let s = 0; for (let i = 0; i + lag < len; i++) s += env[i] * env[i + lag]; acCache.set(lag, s); }
+      return acCache.get(lag);
+    };
+    const lags = [], score = [];
+    for (let lag = lo; lag <= hi && lag < len; lag++) {
+      let s = 0;
+      for (const [mult, w] of [[1, 1], [2, 0.5], [4, 0.25]]) if (lag * mult < len) s += w * ac(lag * mult);
+      const bpm = 60 * fps / lag;
+      lags.push(lag); score.push(s * Math.exp(-0.5 * (Math.log2(bpm / 110) / 0.9) ** 2));
+    }
+    if (!lags.length) return 120;
+    let i = 0; for (let k = 1; k < score.length; k++) if (score[k] > score[i]) i = k;
+    let lag = lags[i];
+    if (i > 0 && i < score.length - 1) {
+      const a = score[i - 1], b = score[i], c = score[i + 1], den = a - 2 * b + c;
+      if (den !== 0) lag += 0.5 * (a - c) / den;
+    }
+    return Math.max(minBpm, Math.min(maxBpm, Math.round(600 * fps / lag) / 10));
+  }
+
+  const NAMES = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+  const noteName = p => NAMES[p % 12] + (Math.floor(p / 12) - 1);
+
+  /* ------------------------------------------------------------------ insieme */
+
+  // Analisi completa di un file: lettura, accordatura, modello. Il risultato si può poi
+  // trasformare in note più volte (con soglie diverse) senza rifare l'analisi.
+  async function analyze(file, o, report) {
+    const say = report || (() => {});
+    const SR = P2M_PIANO.SR;
+    say('decodifica', 0);
+    let x = await decodeFile(file, SR);
+    const full = x.length / SR;
+    const from = Math.max(0, Math.min(full, o.start || 0));
+    const to = o.end && o.end > from ? Math.min(full, o.end) : full;
+    if (from > 0 || to < full) x = x.slice(Math.floor(from * SR), Math.floor(to * SR));
+    if (x.length < SR / 2) throw new Error('troppo corto');
+    let peak = 0; for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > peak) peak = v; }
+    if (peak < 1e-4) throw new Error('silenzio');
+    say('accordatura', 0);
+    await new Promise(r => setTimeout(r, 30));
+    const cents = estimateTuning(x, SR);
+    let factor = 1, corrected = false;
+    if (o.tuning !== false && Math.abs(cents) >= 5) {
+      const r = retune(x, cents); x = r.audio; factor = r.factor; corrected = true;
+    }
+    say('modello', 0);
+    await P2M_PIANO.load((p, bytes) => say('modello', p, bytes), () => say('modello', 1));
+    say('note', 0);
+    const res = await P2M_PIANO.infer(x, p => say('note', p), o.isCancelled);
+    return Object.assign(res, { factor, offset: from, cents, corrected, duration: to - from });
+  }
+
+  // Soglia di attacco del modello: la "sensibilità" (-2 … +2) la abbassa per trovare più note.
+  const onsetThreshold = sens => Math.max(0.15, Math.min(0.85, ONSET - 0.1 * (sens || 0)));
+
+  // Dal risultato dell'analisi alle note in secondi del brano originale.
+  function notesFrom(an, o) {
+    const k = P2M_PIANO.FRAME_SEC * an.factor;
+    return P2M_PIANO.decode(an, { onset: onsetThreshold(o.sensitivity) }).map(n => ({
+      start: n.s * k + an.offset, end: n.e * k + an.offset, pitch: n.p,
+      vel: Math.max(1, Math.min(127, Math.round(n.v))),
+    }));
+  }
+
+  // Pulizia, tempo e divisione delle mani: le tracce del MIDI.
+  // o.maxFingers: dita per mano al massimo (3 se non indicato, 0 = senza limite).
+  // o.edits: correzioni fatte a mano (vedi applyEdits).
+  function buildFromNotes(raw, o) {
+    let notes = cleanNotes(raw);
+    const micro = raw.length - notes.length;
+    const tempo = o.bpm ? Number(o.bpm) : estimateTempo(notes);
+    const max = o.maxFingers === undefined ? 3 : Number(o.maxFingers) || 0;
+    let { right, left } = splitHands(notes, max);
+    if (o.edits && (o.edits.add.length || o.edits.del.length)) ({ right, left } = applyEdits(right, left, o.edits));
+    const fingers = { max, removed: 0, shortened: 0 };
+    if (max > 0) {
+      const r = limitFingers(right, max, 'R'), l = limitFingers(left, max, 'L');
+      right = r.notes; left = l.notes;
+      fingers.removed = r.removed + l.removed; fingers.shortened = r.shortened + l.shortened;
+    }
+    // n.fh = mano che suona la nota, anche quando nel file le mani non sono separate.
+    right.forEach(n => (n.hand = n.fh = 'R')); left.forEach(n => (n.hand = n.fh = 'L'));
+    let tracks;
+    if (o.hands !== false) {
+      tracks = [{ name: 'Mano destra', notes: right }, { name: 'Mano sinistra', notes: left }];
+      notes = right.concat(left).sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+    } else {
+      // Il limite vale per ogni mano anche se le mani non sono separate nel file.
+      notes = right.concat(left).sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+      notes.forEach(n => (n.hand = 'R'));
+      tracks = [{ name: 'Pianoforte', notes }];
+    }
+    return { notes, tracks, tempo, fingers, micro };
+  }
+
+  const buildResult = (an, o) => buildFromNotes(notesFrom(an, o), o);
+
+  window.P2M = {
+    decodeFile, estimateTuning, retune, tuningText, cleanNotes, splitHands, limitFingers, applyEdits, estimateTempo, MIN_NOTE,
+    noteName, analyze, notesFrom, buildFromNotes, buildResult,
+  };
+})();
+
+</script>
+<script>
+/* Piano → MIDI: interfaccia della pagina (scelta del file, avanzamento, piano roll,
+   ascolto e salvataggio). Il riconoscimento delle note è in engine.js e piano-model.js. */
+'use strict';
+{
+  const $ = id => document.getElementById(id);
+  const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + String(r).padStart(2, '0'); };
+  const parseTime = v => {
+    v = String(v || '').trim().replace(',', '.');
+    if (!v) return 0;
+    const parts = v.split(':').map(Number);
+    if (parts.some(x => !isFinite(x) || x < 0)) return NaN;
+    return parts.reduce((a, x) => a * 60 + x, 0);
+  };
+  // Colori del tema (chiaro o scuro) letti dal CSS, per disegnare il piano roll.
+  const probe = document.createElement('span');
+  probe.style.display = 'none'; document.body.append(probe);
+  let palette = {};
+  const css = name => {
+    if (!(name in palette)) { probe.style.color = `var(${name})`; palette[name] = getComputedStyle(probe).color; }
+    return palette[name];
+  };
+  const retheme = () => { palette = {}; drawRoll(); };
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', retheme);
+
+  // Esempio mostrato all'apertura: brano di prova a due mani (pianoforte sintetizzato),
+  // trascritto da questa stessa pagina. [inizio, fine, nota, intensità]
+  const EXAMPLE = window.P2M_EXAMPLE || [];
+
+  const S = {
+    an: null, file: null, name: '', example: true,
+    notes: [], tracks: [], tempo: 120, duration: 0,
+    pps: 60, playing: false, pos: 0, busy: false, cancel: false,
+    hands: { R: true, L: true },
+    tool: 'pos', // cosa fa il tocco sul piano roll: 'pos' ascolto, 'add' aggiungi, 'del' togli
+    edits: { add: [], del: [] }, undo: [], sel: null, flash: null,
+    empty: '', // testo mostrato al posto del piano roll quando non c'è ancora un risultato
+  };
+
+  /* ------------------------------------------------------------------ risultato */
+
+  function options() {
+    return {
+      hands: $('hands').checked,
+      maxFingers: Number($('fingers').value),
+      edits: S.edits,
+      sensitivity: Number($('sens').value),
+      bpm: Number($('bpm').value) > 0 ? Math.min(300, Math.max(20, Number($('bpm').value))) : 0,
+    };
+  }
+
+  function setResult(r, keepView) {
+    S.notes = r.notes; S.tracks = r.tracks; S.tempo = r.tempo; S.fingers = r.fingers; S.micro = r.micro || 0;
+    S.duration = S.notes.reduce((a, n) => Math.max(a, n.end), 0);
+    $('bpm').placeholder = 'auto (' + String(Math.round(r.tempo)) + ')';
+    renderFacts();
+    renderSel();
+    $('time').textContent = fmt(S.pos) + ' / ' + fmt(S.duration);
+    if (keepView) layout(); else fitZoom();
+    drawRoll();
+  }
+
+  // Toglie l'esempio (o il risultato precedente): il piano roll mostra solo un messaggio.
+  function clearResult(message) {
+    if (S.playing) stop();
+    S.an = null; S.example = false; S.notes = []; S.tracks = []; S.duration = 0; S.pos = 0;
+    S.edits = { add: [], del: [] }; S.undo = []; S.sel = null;
+    S.empty = message;
+    renderFacts();
+    $('time').textContent = fmt(0) + ' / ' + fmt(0);
+    layout(); scroller.scrollLeft = 0; drawRoll();
+  }
+
+  function rebuild(keepView) {
+    if (S.example) {
+      setResult(P2M.buildFromNotes(EXAMPLE.map(([s, e, p, v]) => ({ start: s, end: e, pitch: p, vel: v })), options()), keepView);
+    } else if (S.an) {
+      setResult(P2M.buildResult(S.an, options()), keepView);
+    }
+  }
+
+  function renderFacts() {
+    const right = S.notes.filter(n => n.hand === 'R').length, left = S.notes.length - right;
+    const none = !S.notes.length;
+    $('play').disabled = none; $('save').disabled = none; $('legR').disabled = none; $('legL').disabled = none;
+    for (const id of ['toolPos', 'toolAdd', 'toolDel']) $(id).disabled = none;
+    $('undo').disabled = none || !S.undo.length;
+    const facts = [
+      ['Note', String(S.notes.length)],
+      ['Durata', fmt(S.duration)],
+      ['Tempo', String(Math.round(S.tempo)) + ' BPM'],
+    ];
+    if (S.fingers) {
+      const f = S.fingers, parts = [];
+      if (f.removed) parts.push(f.removed + (f.removed === 1 ? ' nota tolta' : ' note tolte'));
+      if (f.shortened) parts.push(f.shortened + (f.shortened === 1 ? ' accorciata' : ' accorciate'));
+      facts.push(['Dita per mano', f.max ? 'al massimo ' + f.max + (parts.length ? ' (' + parts.join(', ') + ')' : '') : 'senza limite']);
+    }
+    if (S.micro) facts.push(['Note cortissime tolte', String(S.micro)]);
+    if (S.edits.add.length || S.edits.del.length) {
+      facts.push(['Correzioni a mano', S.edits.add.length + ' aggiunte, ' + S.edits.del.length + ' tolte']);
+    }
+    if (S.an) {
+      const t = P2M.tuningText(S.an.cents);
+      facts.push(['Accordatura', t.state === 'intonato' ? 'intonato' : t.cents + ' cent, ' + (S.an.corrected ? 'corretta' : 'non corretta')]);
+    }
+    const dl = $('facts');
+    dl.textContent = '';
+    if (none) return void ($('title').textContent = S.name || 'Nessun risultato', $('exampleNote').hidden = true, $('cntR').textContent = '0', $('cntL').textContent = '0');
+    for (const [k, v] of facts) {
+      const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = k; dd.textContent = v; d.append(dt, dd); dl.append(d);
+    }
+    $('cntR').textContent = String(right);
+    $('cntL').textContent = String(left);
+    $('legL').hidden = !$('hands').checked;
+    $('title').textContent = S.example ? 'Esempio: brano di prova' : S.name;
+    $('exampleNote').hidden = !S.example;
+  }
+
+  /* ------------------------------------------------------------------ piano roll */
+
+  const roll = $('roll'), scroller = $('rollScroll'), space = $('rollSpace');
+  const KEYS = 54;
+  const isBlack = p => [1, 3, 6, 8, 10].includes(p % 12);
+
+  function range() {
+    if (!S.notes.length) return [48, 84];
+    let lo = 127, hi = 0;
+    for (const n of S.notes) { if (n.pitch < lo) lo = n.pitch; if (n.pitch > hi) hi = n.pitch; }
+    const pad = S.tool === 'add' ? 5 : 2;
+    lo = Math.max(21, lo - pad); hi = Math.min(108, hi + pad);
+    while (hi - lo < 24) { if (lo > 21) lo--; if (hi < 108) hi++; if (lo === 21 && hi === 108) break; }
+    return [lo, hi];
+  }
+
+  function fitZoom() {
+    const w = scroller.clientWidth - KEYS;
+    const fit = w / Math.max(1, S.duration + 0.5);
+    S.pps = Math.max(fit, Math.min(60, Math.max(28, fit)));
+    layout();
+  }
+
+  function layout() {
+    const w = Math.max(scroller.clientWidth, KEYS + (S.duration + 0.5) * S.pps);
+    space.style.width = w + 'px';
+  }
+
+  let drawQueued = false;
+  function drawRoll() {
+    if (drawQueued) return;
+    drawQueued = true;
+    requestAnimationFrame(() => { drawQueued = false; paint(); });
+  }
+
+  // Geometria del piano roll, uguale per il disegno e per i tocchi.
+  function geom() {
+    const W = scroller.clientWidth, H = scroller.clientHeight, [lo, hi] = range();
+    return { W, H, lo, hi, rh: (H - 22) / (hi - lo + 1) };
+  }
+  const pitchAt = (y, G) => { const p = G.hi - Math.floor((y - 4) / G.rh); return p >= G.lo && p <= G.hi ? p : 0; };
+  const timeAt = x => (x - KEYS + scroller.scrollLeft) / S.pps;
+
+  function paint() {
+    const dpr = window.devicePixelRatio || 1, W = scroller.clientWidth, H = scroller.clientHeight;
+    if (roll.width !== Math.round(W * dpr) || roll.height !== Math.round(H * dpr)) {
+      roll.width = Math.round(W * dpr); roll.height = Math.round(H * dpr);
+      roll.style.width = W + 'px'; roll.style.height = H + 'px';
+    }
+    const g = roll.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const [lo, hi] = range(), rows = hi - lo + 1, rh = (H - 22) / rows, x0 = scroller.scrollLeft;
+    const tx = t => KEYS + t * S.pps - x0, ty = p => 4 + (hi - p) * rh;
+    const t0 = Math.max(0, x0 / S.pps - 1), t1 = (x0 + W) / S.pps + 1;
+
+    g.fillStyle = css('--roll'); g.fillRect(0, 0, W, H);
+    if (!S.notes.length) {
+      g.fillStyle = css('--mute'); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '17px "Instrument Sans", system-ui, sans-serif';
+      const lines = String(S.empty || '').split('\n');
+      lines.forEach((l, i) => g.fillText(l, W / 2, H / 2 + (i - (lines.length - 1) / 2) * 26, W - 32));
+      g.textAlign = 'left';
+      return;
+    }
+    // righe dei tasti neri e linee dei Do
+    for (let p = lo; p <= hi; p++) {
+      if (isBlack(p)) { g.fillStyle = css('--rollrow'); g.fillRect(KEYS, ty(p), W, rh); }
+      if (p % 12 === 0) { g.fillStyle = css('--line'); g.fillRect(KEYS, ty(p) + rh - 0.5, W, 1); }
+    }
+    // battute e secondi
+    const beat = 60 / S.tempo;
+    if (beat * S.pps > 6) {
+      const first = S.notes.length ? S.notes[0].start : 0;
+      for (let k = Math.max(0, Math.floor((t0 - first) / beat)); first + k * beat < t1; k++) {
+        const x = tx(first + k * beat);
+        if (x < KEYS) continue;
+        g.fillStyle = k % 4 === 0 ? css('--bar') : css('--beat');
+        g.fillRect(Math.round(x), 4, 1, H - 26);
+      }
+    }
+    g.fillStyle = css('--mute'); g.font = '12px "Instrument Sans", system-ui, sans-serif'; g.textBaseline = 'middle';
+    const step = [1, 2, 5, 10, 15, 30, 60, 120].find(s => s * S.pps >= 70) || 300;
+    for (let s = Math.ceil(t0 / step) * step; s < t1; s += step) {
+      const x = tx(s);
+      if (x > KEYS + 4) g.fillText(fmt(s), x + 3, H - 10);
+    }
+    // note
+    const col = { R: css('--right'), L: css('--left') };
+    for (const n of S.notes) {
+      if (n.end < t0 || n.start > t1) continue;
+      const x = tx(n.start), w = Math.max(2, (n.end - n.start) * S.pps - 1);
+      g.globalAlpha = (S.hands[n.hand] ? 0.45 + 0.55 * (n.vel / 127) : 0.15);
+      g.fillStyle = col[n.hand];
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, ty(n.pitch) + 0.5, w, Math.max(1.5, rh - 1), Math.min(3, rh / 3));
+      else g.rect(x, ty(n.pitch) + 0.5, w, Math.max(1.5, rh - 1));
+      g.fill();
+      if (n.user) { // nota aggiunta a mano: bordo
+        g.globalAlpha = 0.9; g.strokeStyle = css('--ink'); g.lineWidth = 1; g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
+    const sel = selected();
+    if (sel && S.tool === 'add') {
+      const x = tx(sel.start), w = Math.max(4, (sel.end - sel.start) * S.pps - 1);
+      g.strokeStyle = css('--ink'); g.lineWidth = 2.5;
+      g.strokeRect(x - 2, ty(sel.pitch) - 2, w + 4, Math.max(1.5, rh - 1) + 4);
+    }
+    // tastiera
+    for (let p = lo; p <= hi; p++) {
+      g.fillStyle = isBlack(p) ? '#141414' : '#fbfbf9';
+      g.fillRect(0, ty(p), isBlack(p) ? KEYS * 0.62 : KEYS, rh);
+      if (!isBlack(p)) { g.fillStyle = '#c9c9c4'; g.fillRect(0, ty(p) + rh - 0.5, KEYS, 0.5); }
+    }
+    g.fillStyle = '#c9c9c4'; g.fillRect(KEYS - 1, 4, 1, rows * rh);
+    const mark = S.flash != null ? { pitch: S.flash, hand: 'R' } : (S.tool === 'add' ? sel : null);
+    if (mark && mark.pitch >= lo && mark.pitch <= hi) { // tasto della nota scelta o appena toccata
+      g.globalAlpha = 0.55; g.fillStyle = mark.hand === 'L' ? col.L : col.R;
+      g.fillRect(0, ty(mark.pitch), KEYS, rh); g.globalAlpha = 1;
+      g.fillStyle = css('--ink'); g.textAlign = 'right'; g.textBaseline = 'middle';
+      g.font = '600 12px "Instrument Sans", system-ui, sans-serif';
+      const ly = Math.min(H - 30, Math.max(12, ty(mark.pitch) + rh / 2));
+      g.fillStyle = css('--roll'); g.fillRect(KEYS + 2, ly - 9, 44, 18);
+      g.fillStyle = css('--ink'); g.textAlign = 'left'; g.fillText(P2M.noteName(mark.pitch), KEYS + 6, ly);
+    }
+    if (rh >= 6) {
+      g.fillStyle = '#55554f'; g.font = `${Math.min(11, rh + 3)}px "Instrument Sans", system-ui, sans-serif`;
+      g.textAlign = 'right';
+      for (let p = lo; p <= hi; p++) if (p % 12 === 0) g.fillText(P2M.noteName(p), KEYS - 4, ty(p) + rh / 2);
+      g.textAlign = 'left';
+    }
+    // posizione di ascolto
+    const px = tx(S.pos);
+    if (px >= KEYS) { g.fillStyle = css('--ink'); g.fillRect(Math.round(px) - 1, 0, 2, H - 22); }
+  }
+
+  scroller.addEventListener('scroll', drawRoll, { passive: true });
+  new ResizeObserver(() => { layout(); drawRoll(); }).observe(scroller);
+  roll.addEventListener('click', e => {
+    if (!S.notes.length) return;
+    const r = roll.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, G = geom();
+    if (x < KEYS) { // tasto: si sente la nota
+      const p = pitchAt(y, G);
+      if (p) { preview(p); S.flash = p; drawRoll(); setTimeout(() => { if (S.flash === p) { S.flash = null; drawRoll(); } }, 700); }
+      return;
+    }
+    if (S.tool === 'del') {
+      const n = noteAt(x, y, G);
+      if (n) removeNote(n); else editMsg('Qui non c\'è una nota: tocca proprio sopra la nota da togliere.', 'warn');
+      return;
+    }
+    if (S.tool === 'add') {
+      const n = noteAt(x, y, G, true);
+      if (n) { S.sel = keyOf(n); preview(n.pitch, n.vel); renderSel(); drawRoll(); editMsg('Nota scelta: correggila con i pulsanti qui sopra.'); }
+      else { const p = pitchAt(y, G); if (p) addNote(timeAt(x), p); }
+      return;
+    }
+    S.pos = Math.max(0, timeAt(x));
+    if (S.playing) { stop(); play(); } else drawRoll();
+    $('time').textContent = fmt(S.pos) + ' / ' + fmt(S.duration);
+  });
+  $('zin').addEventListener('click', () => zoom(1.5));
+  $('zout').addEventListener('click', () => zoom(1 / 1.5));
+  function zoom(f) {
+    const center = (scroller.scrollLeft + scroller.clientWidth / 2 - KEYS) / S.pps;
+    const fit = (scroller.clientWidth - KEYS) / Math.max(1, S.duration + 0.5);
+    S.pps = Math.max(Math.min(fit, 20), Math.min(400, S.pps * f));
+    layout();
+    scroller.scrollLeft = center * S.pps + KEYS - scroller.clientWidth / 2;
+    drawRoll();
+  }
+
+  /* ------------------------------------------------------------------ correzione delle note */
+
+  let uidNext = 1;
+  const handName = h => (h === 'L' ? 'sinistra' : 'destra');
+  const fmtAt = t => fmt(t) + ',' + String(Math.floor((Math.max(0, t) % 1) * 10));
+  const keyOf = n => (n.user ? n.uid : { pitch: n.pitch, start: n.start });
+  function selected() {
+    const k = S.sel;
+    if (k == null) return null;
+    if (typeof k === 'number') return S.notes.find(n => n.uid === k) || null;
+    return S.notes.find(n => !n.user && n.pitch === k.pitch && Math.abs(n.start - k.start) < 0.001) || null;
+  }
+  function editMsg(text, kind) {
+    const el = $('editMsg');
+    el.textContent = text; el.className = 'editmsg' + (kind ? ' ' + kind : '');
+  }
+  const hints = {
+    pos: 'Tocca un tasto a sinistra del piano roll per sentire quella nota.',
+    add: 'Tocca uno spazio vuoto per aggiungere una nota: si allinea alle note vicine. Tocca una nota per sceglierla e correggerla.',
+    del: 'Tocca una nota per toglierla. «Annulla modifica» la rimette.',
+  };
+  function setTool(t) {
+    S.tool = t;
+    for (const [id, v] of [['toolPos', 'pos'], ['toolAdd', 'add'], ['toolDel', 'del']]) $(id).setAttribute('aria-pressed', String(t === v));
+    $('addOpts').hidden = t !== 'add';
+    $('addHandBox').hidden = !$('hands').checked;
+    document.querySelector('.stage').classList.toggle('editing', t !== 'pos');
+    editMsg(hints[t]);
+    renderSel();
+    layout(); drawRoll();
+  }
+  for (const [id, v] of [['toolPos', 'pos'], ['toolAdd', 'add'], ['toolDel', 'del']]) $(id).addEventListener('click', () => setTool(v));
+
+  // La nota più vicina al tocco. Per togliere si tollera un tasto sopra o sotto (righe sottili
+  // sotto il dito); per aggiungere conta il tasto esatto, così si completano gli accordi.
+  function noteAt(x, y, G, exact) {
+    const t = timeAt(x), p = pitchAt(y, G), tol = 10 / S.pps, near = !exact && G.rh < 14 ? 1 : 0;
+    let best = null, score = Infinity;
+    for (const n of S.notes) {
+      if (!S.hands[n.hand] || Math.abs(n.pitch - p) > near) continue;
+      const end = Math.max(n.end, n.start + 8 / S.pps);
+      if (t < n.start - tol || t > end + tol) continue;
+      const d = Math.abs(n.pitch - p) * 2 + (t < n.start ? n.start - t : t > end ? t - end : 0) * S.pps / 10;
+      if (d < score) { score = d; best = n; }
+    }
+    return best;
+  }
+
+  function maxFingers() { return Number($('fingers').value) || 0; }
+  // true se in quel punto la mano ha già tutte le dita occupate da note che partono insieme.
+  function handFull(hand, start, except) {
+    const max = maxFingers();
+    if (!max) return false;
+    return S.notes.filter(n => n !== except && n.fh === hand && Math.abs(n.start - start) <= 0.04).length >= max;
+  }
+  function fullMsg(hand) {
+    editMsg(`Lì la mano ${handName(hand)} suona già ${maxFingers()} note insieme, il massimo di dita. Togline una prima, oppure cambia «Dita per mano al massimo» nelle opzioni.`, 'warn');
+  }
+  function remember() { S.undo.push({ add: S.edits.add.map(a => Object.assign({}, a)), del: S.edits.del.slice() }); if (S.undo.length > 300) S.undo.shift(); }
+  function commit() { if (S.playing) stop(); rebuild(true); }
+
+  function addNote(t, pitch) {
+    const beat = 60 / S.tempo;
+    // Si allinea a una nota vicina (per completare un accordo), altrimenti alla griglia dei sedicesimi.
+    let start = null, bd = Math.max(0.08, 12 / S.pps);
+    for (const n of S.notes) { const d = Math.abs(n.start - t); if (d < bd) { bd = d; start = n.start; } }
+    if (start == null) {
+      const first = S.notes.length ? S.notes[0].start : 0, q = beat / 4;
+      start = Math.max(0, first + Math.round((t - first) / q) * q);
+    }
+    let hand = $('addHand').value;
+    if (!$('hands').checked) { // mani non separate nel file: la mano più vicina in quel punto
+      const around = S.notes.filter(n => Math.abs(n.start - start) < 3);
+      const mean = h => { const a = around.filter(n => n.fh === h); return a.length ? a.reduce((s, n) => s + n.pitch, 0) / a.length : (h === 'R' ? 67 : 50); };
+      hand = Math.abs(pitch - mean('R')) <= Math.abs(pitch - mean('L')) ? 'R' : 'L';
+    }
+    if (handFull(hand, start)) return fullMsg(hand);
+    const vels = S.notes.map(n => n.vel).sort((a, b) => a - b), vel = vels.length ? vels[vels.length >> 1] : 80;
+    remember();
+    const uid = uidNext++;
+    S.edits.add.push({ uid, start, end: start + Number($('addLen').value) * beat, pitch, vel, hand });
+    S.sel = uid;
+    commit();
+    preview(pitch, vel);
+    editMsg(`Aggiunta ${P2M.noteName(pitch)} nella mano ${handName(hand)} a ${fmtAt(start)}.`, 'ok');
+  }
+
+  function removeNote(n) {
+    remember();
+    if (n.user) S.edits.add = S.edits.add.filter(a => a.uid !== n.uid);
+    else S.edits.del.push({ pitch: n.pitch, start: n.start });
+    const k = S.sel;
+    if (k != null && (k === n.uid || (typeof k === 'object' && !n.user && k.pitch === n.pitch && Math.abs(k.start - n.start) < 0.001))) S.sel = null;
+    commit();
+    editMsg(`Tolta ${P2M.noteName(n.pitch)} (mano ${handName(n.fh)}, ${fmtAt(n.start)}).`, 'ok');
+  }
+
+  // Correzione della nota scelta: una nota riconosciuta diventa una nota aggiunta a mano.
+  function changeSel(fn) {
+    const n = selected();
+    if (!n) return;
+    const beat = 60 / S.tempo;
+    const old = n.user ? S.edits.add.find(a => a.uid === n.uid) : null;
+    const cur = { start: n.start, end: old ? old.end : n.end, pitch: n.pitch, vel: n.vel, hand: n.fh };
+    const nx = fn(Object.assign({}, cur), beat);
+    if (!nx) return;
+    nx.pitch = Math.max(21, Math.min(108, nx.pitch));
+    if (nx.start < 0) { nx.end -= nx.start; nx.start = 0; }
+    if ((nx.start !== cur.start || nx.hand !== cur.hand) && handFull(nx.hand, nx.start, n)) return fullMsg(nx.hand);
+    remember();
+    if (old) Object.assign(old, nx);
+    else {
+      S.edits.del.push({ pitch: n.pitch, start: n.start });
+      const uid = uidNext++;
+      S.edits.add.push(Object.assign({ uid }, nx));
+      S.sel = uid;
+    }
+    commit();
+    if (nx.pitch !== cur.pitch || nx.start !== cur.start) preview(nx.pitch, nx.vel);
+    const m = selected();
+    editMsg(m ? `${P2M.noteName(m.pitch)}, mano ${handName(m.fh)}, a ${fmtAt(m.start)}.` : 'Nota corretta.', 'ok');
+  }
+  const steps = {
+    selUp: c => ((c.pitch += 1), c),
+    selDown: c => ((c.pitch -= 1), c),
+    selLeft: (c, b) => ((c.start -= b / 4), (c.end -= b / 4), c),
+    selRight: (c, b) => ((c.start += b / 4), (c.end += b / 4), c),
+    selShorter: (c, b) => (c.end - c.start <= b / 4 + 0.001 ? null : ((c.end = Math.max(c.start + b / 4, c.end - b / 4)), c)),
+    selLonger: (c, b) => ((c.end += b / 4), c),
+    selHand: c => ((c.hand = c.hand === 'L' ? 'R' : 'L'), c),
+  };
+  for (const id in steps) $(id).addEventListener('click', () => changeSel(steps[id]));
+  $('selDel').addEventListener('click', () => { const n = selected(); if (n) removeNote(n); });
+
+  function renderSel() {
+    const n = S.tool === 'add' ? selected() : null;
+    $('selBox').hidden = !n;
+    if (!n) return;
+    $('selName').textContent = P2M.noteName(n.pitch);
+    $('selInfo').textContent = `mano ${handName(n.fh)} · ${fmtAt(n.start)} · ${(n.end - n.start).toFixed(2).replace('.', ',')} s` + (n.user ? ' · aggiunta a mano' : '');
+    $('selHand').hidden = !$('hands').checked;
+  }
+
+  $('undo').addEventListener('click', () => {
+    if (!S.undo.length) return;
+    S.edits = S.undo.pop();
+    if (typeof S.sel === 'number' && !S.edits.add.some(a => a.uid === S.sel)) S.sel = null;
+    commit();
+    editMsg('Modifica annullata.', 'ok');
+  });
+
+  // Breve suono della nota toccata o aggiunta.
+  function preview(pitch, vel = 90) {
+    try {
+      if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; ctx = new AC(); }
+      if (ctx.state === 'suspended') ctx.resume();
+    } catch (e) { return; }
+    const t = ctx.currentTime + 0.01, f = 440 * Math.pow(2, (pitch - 69) / 12);
+    const g = ctx.createGain(), o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain(), flt = ctx.createBiquadFilter();
+    flt.type = 'lowpass'; flt.frequency.value = Math.min(9000, f * 6);
+    o1.type = 'triangle'; o1.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2; g2.gain.value = 0.25;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.06 + 0.12 * vel / 127, t + 0.005);
+    g.gain.setTargetAtTime(0, t + 0.005, 0.25); g.gain.setTargetAtTime(0, t + 0.6, 0.05);
+    o1.connect(flt); o2.connect(g2); g2.connect(flt); flt.connect(g); g.connect(ctx.destination);
+    o1.start(t); o2.start(t); o1.stop(t + 0.9); o2.stop(t + 0.9);
+  }
+
+  /* ------------------------------------------------------------------ ascolto */
+
+  let ctx = null, master = null, timer = null, startAt = 0, next = 0, voices = [];
+
+  function play() {
+    if (!S.notes.length) return;
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        ctx = new AC();
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+    } catch (e) { setStatus('Questo browser non riesce a riprodurre l\'audio.', 'err'); return; }
+    master = ctx.createGain(); master.gain.value = 0.22;
+    const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+    const speed = Number($('speed').value);
+    if (S.pos >= S.duration - 0.05) S.pos = 0;
+    const from = S.pos;
+    startAt = ctx.currentTime + 0.08 - from / speed;
+    const list = S.notes.filter(n => n.end > from && S.hands[n.hand]);
+    next = 0;
+    S.playing = true;
+    $('play').textContent = 'Pausa';
+    $('play').setAttribute('aria-pressed', 'true');
+    const tick = () => {
+      const now = ctx.currentTime, horizon = now + 0.35;
+      while (next < list.length && startAt + list[next].start / speed < horizon) {
+        voice(list[next], speed, from); next++;
+      }
+      S.pos = Math.min(S.duration, (now - startAt) * speed);
+      follow();
+      $('time').textContent = fmt(S.pos) + ' / ' + fmt(S.duration);
+      if (S.pos >= S.duration) { stop(); S.pos = 0; drawRoll(); }
+    };
+    tick();
+    timer = setInterval(tick, 40);
+  }
+
+  function voice(n, speed, from) {
+    const f = 440 * Math.pow(2, (n.pitch - 69) / 12);
+    const t = Math.max(ctx.currentTime, startAt + Math.max(n.start, from) / speed);
+    const end = startAt + n.end / speed;
+    const decay = Math.max(0.5, 4.2 - (n.pitch - 21) * 0.042);
+    const amp = 0.12 + 0.5 * (n.vel / 127);
+    const g = ctx.createGain(), flt = ctx.createBiquadFilter();
+    flt.type = 'lowpass'; flt.frequency.value = Math.min(9000, f * (2.5 + 5 * n.vel / 127));
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(amp, t + 0.004);
+    g.gain.setTargetAtTime(0, t + 0.004, decay / 4);
+    g.gain.setTargetAtTime(0, Math.max(t + 0.01, end), 0.06);
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain();
+    o1.type = 'triangle'; o1.frequency.value = f;
+    o2.type = 'sine'; o2.frequency.value = f * 2; g2.gain.value = 0.25;
+    o1.connect(flt); o2.connect(g2); g2.connect(flt); flt.connect(g); g.connect(master);
+    const stopAt = Math.max(t + 0.05, end) + 0.4;
+    o1.start(t); o2.start(t); o1.stop(stopAt); o2.stop(stopAt);
+    voices.push(o1, o2);
+    o2.onended = () => { voices = voices.filter(v => v !== o1 && v !== o2); };
+  }
+
+  function stop() {
+    clearInterval(timer); timer = null;
+    if (master) { try { master.gain.setTargetAtTime(0, ctx.currentTime, 0.02); } catch (e) { /* già fermo */ } }
+    const old = voices; voices = [];
+    setTimeout(() => old.forEach(v => { try { v.stop(); } catch (e) { /* già fermo */ } }), 120);
+    S.playing = false;
+    $('play').textContent = 'Ascolta il MIDI';
+    $('play').setAttribute('aria-pressed', 'false');
+    drawRoll();
+  }
+
+  function follow() {
+    const x = KEYS + S.pos * S.pps, left = scroller.scrollLeft, w = scroller.clientWidth;
+    if (x < left + KEYS || x > left + w - 40) scroller.scrollLeft = x - KEYS - 40;
+    drawRoll();
+  }
+
+  $('play').addEventListener('click', () => (S.playing ? stop() : play()));
+  $('speed').addEventListener('change', () => { if (S.playing) { stop(); play(); } });
+  for (const h of ['R', 'L']) {
+    $('leg' + h).addEventListener('click', () => {
+      S.hands[h] = !S.hands[h];
+      if (!S.hands.R && !S.hands.L) S.hands[h === 'R' ? 'L' : 'R'] = true;
+      $('legR').setAttribute('aria-pressed', String(S.hands.R));
+      $('legL').setAttribute('aria-pressed', String(S.hands.L));
+      if (S.playing) { stop(); play(); } else drawRoll();
+    });
+  }
+
+  /* ------------------------------------------------------------------ conversione */
+
+  function setStatus(text, kind) {
+    const el = $('status');
+    el.textContent = text;
+    el.className = 'status' + (kind ? ' ' + kind : '');
+    el.hidden = !text;
+  }
+  function setProgress(p) {
+    $('bar').hidden = p == null;
+    if (p != null) $('barFill').style.width = (100 * Math.max(0, Math.min(1, p))).toFixed(1) + '%';
+  }
+
+  $('file').addEventListener('change', () => {
+    const f = $('file').files[0];
+    if (!f) return;
+    S.file = f;
+    $('fileName').textContent = f.name + ' · ' + (f.size / 1048576).toFixed(1).replace('.', ',') + ' MB';
+    $('go').disabled = false;
+    setStatus(f.size > 700 * 1048576 ? 'File molto grande: se la conversione si blocca, taglia il video alla parte col pianoforte e riprova.' : '', f.size > 700 * 1048576 ? 'warn' : '');
+    const a = $('orig');
+    if (a.src) URL.revokeObjectURL(a.src);
+    a.src = URL.createObjectURL(f);
+    $('origBox').hidden = false;
+    S.name = f.name.replace(/\.[^.]+$/, '') || 'brano';
+    clearResult('Riconoscimento delle note in corso…');
+    convert();
+  });
+
+  $('go').addEventListener('click', convert);
+  $('cancel').addEventListener('click', () => { S.cancel = true; setStatus('Annullamento…'); });
+
+  async function convert() {
+    if (S.busy || !S.file) return;
+    const start = parseTime($('start').value), end = parseTime($('end').value);
+    if (!isFinite(start) || !isFinite(end)) { setStatus('Scrivi i tempi come minuti:secondi, per esempio 1:25.', 'err'); return; }
+    if (end && end <= start) { setStatus('"Fino a" deve venire dopo "Parti da".', 'err'); return; }
+    if (S.playing) stop();
+    if (S.notes.length || S.example) clearResult('Riconoscimento delle note in corso…');
+    S.busy = true; S.cancel = false;
+    $('go').disabled = true; $('cancel').hidden = false; $('file').disabled = true;
+    const t0 = performance.now();
+    const labels = {
+      decodifica: () => 'Lettura del file…',
+      accordatura: () => 'Controllo dell\'accordatura…',
+      modello: (p, bytes) => bytes ? `Scaricamento del modello per pianoforte: ${Math.round(100 * p)}% di circa 65 MB (di solito solo la prima volta)…` : 'Preparazione del modello per pianoforte…',
+      note: p => `Riconoscimento delle note: ${Math.round(100 * p)}%.`,
+    };
+    const weight = { decodifica: [0, 0.04], accordatura: [0.04, 0.06], modello: [0.06, 0.3], note: [0.3, 1] };
+    try {
+      const an = await P2M.analyze(S.file, {
+        start, end, tuning: $('tuning').checked, isCancelled: () => S.cancel,
+      }, (stage, p, bytes) => {
+        setStatus(labels[stage](p, bytes) + (stage === 'note' ? ' Tieni lo schermo acceso.' : ''));
+        const [a, b] = weight[stage]; setProgress(a + (b - a) * (p || 0));
+      });
+      S.an = an; S.example = false; S.name = S.file.name.replace(/\.[^.]+$/, '') || 'brano';
+      S.pos = 0; S.hands = { R: true, L: true };
+      $('legR').setAttribute('aria-pressed', 'true'); $('legL').setAttribute('aria-pressed', 'true');
+      rebuild();
+      scroller.scrollLeft = 0;
+      const secs = (performance.now() - t0) / 1000;
+      setStatus(`Fatto in ${fmt(secs)}: ${S.notes.length} note. Ascoltalo, poi salva il MIDI.`, 'ok');
+      setProgress(null);
+    } catch (e) {
+      setProgress(null);
+      setStatus(explain(e), e && e.message === 'annullato' ? '' : 'err');
+      clearResult(e && e.message === 'annullato' ? 'Conversione annullata.\nPremi «Converti in MIDI» per riprovare.' : 'Conversione non riuscita: leggi il messaggio\naccanto al pulsante «Converti in MIDI».');
+    } finally {
+      S.busy = false;
+      $('go').disabled = false; $('cancel').hidden = true; $('file').disabled = false;
+    }
+  }
+
+  function explain(e) {
+    const m = String((e && (e.message || e.name)) || e);
+    if (m === 'annullato') return 'Conversione annullata.';
+    if (m === 'troppo corto') return 'Il tratto scelto è troppo corto: controlla "Parti da" e "Fino a".';
+    if (m === 'silenzio') return 'Nel file non si sente niente: forse la registrazione dello schermo non ha preso l\'audio.';
+    if (/tf is not defined|variable: tf\b|'tf'/.test(m)) return 'Non sono riuscito a scaricare TensorFlow, la parte che fa i calcoli. Controlla la connessione e ricarica la pagina.';
+    if (/modello/.test(m)) return 'Non sono riuscito a scaricare il modello per pianoforte. Controlla la connessione e riprova.';
+    if (/EncodingError|decod|Unable to decode|NotSupportedError|null/i.test(m)) return 'Questo browser non riesce a leggere l\'audio di questo file. Prova con un file audio (mp3, m4a, wav) o con il video tagliato più corto.';
+    if (/memory|allocation|RangeError|Array buffer/i.test(m)) return 'Il dispositivo ha finito la memoria. Usa un tratto più corto ("Parti da" e "Fino a") o un file audio invece del video.';
+    if (/webgl|backend/i.test(m)) return 'Questo browser non riesce a usare la scheda grafica per il modello. Prova con un browser aggiornato (Chrome, Safari, Edge).';
+    return 'Qualcosa è andato storto: ' + m;
+  }
+
+  /* ------------------------------------------------------------------ salvataggio */
+
+  // Su claude.ai si salva con il servizio di Claude (solo .zip); come sito normale il browser
+  // scarica direttamente il file .mid.
+  const inClaude = !!(window.claude && window.claude.use);
+  const downloads = inClaude ? window.claude.use('downloads') : Promise.resolve(null);
+  if (!inClaude) $('afterSave').textContent = 'Il file .mid finisce nei download del browser: su iPhone e iPad nell\'app File, cartella Download; su Android nella cartella Download. Si apre con Synthesia, GarageBand, MuseScore e le app per pianoforte digitale.';
+  $('save').addEventListener('click', async () => {
+    const name = (S.example ? 'esempio' : S.name).replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80);
+    // Nel MIDI la prima nota parte subito, senza il silenzio iniziale della registrazione.
+    const t0 = S.notes.length ? S.notes[0].start : 0;
+    const shift = n => Object.assign({}, n, { start: n.start - t0, end: n.end - t0 });
+    const midi = P2M_FILES.writeMidi(S.tracks.map(t => ({ name: t.name, notes: t.notes.map(shift) })), S.tempo);
+    if (!inClaude) {
+      const url = URL.createObjectURL(new Blob([midi], { type: 'audio/midi' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = name + '.mid';
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setStatus('Salvato: ' + name + '.mid, nei download del browser.', 'ok');
+      return;
+    }
+    const dl = await downloads;
+    if (!dl) { setStatus('Da questa pagina si salva solo con l\'accesso a claude.ai: accedi e riprova.', 'err'); return; }
+    const data = P2M_FILES.zip([{ name: name + '.mid', data: midi }]);
+    try {
+      await dl.save({ filename: name + ' (MIDI).zip', data: new Blob([data]) });
+      setStatus('Salvato. Il MIDI è dentro lo .zip: aprilo per estrarre il file ' + name + '.mid.', 'ok');
+    } catch (e) {
+      const c = e && e.code;
+      if (c === 'declined') setStatus('Salvataggio annullato.');
+      else if (c === 'host_unavailable') setStatus('L\'app di Claude non può salvare file: apri la pagina in un browser (Chrome, Safari) o su un computer.', 'err');
+      else if (c === 'rate_limited') setStatus('Aspetta qualche secondo e riprova.', 'warn');
+      else setStatus('Il salvataggio non è disponibile qui: apri la pagina su claude.ai in un browser.', 'err');
+    }
+  });
+
+  /* ------------------------------------------------------------------ opzioni */
+
+  $('hands').addEventListener('change', () => { $('addHandBox').hidden = !$('hands').checked; });
+  for (const id of ['hands', 'fingers', 'sens', 'bpm']) $(id).addEventListener(id === 'bpm' || id === 'fingers' ? 'change' : 'input', () => { if (S.playing) stop(); rebuild(); });
+  $('sens').addEventListener('input', () => { $('sensOut').textContent = ['molte meno note', 'meno note', 'normale', 'più note', 'molte più note'][Number($('sens').value) + 2]; });
+
+  addEventListener('claude:export', e => e.detail.setRows('#facts', S.notes.slice(0, 5000).map(n => ({
+    Inizio: n.start.toFixed(3), Fine: n.end.toFixed(3), Nota: P2M.noteName(n.pitch), Mano: n.hand === 'L' ? 'sinistra' : 'destra', Intensità: String(n.vel),
+  }))));
+
+  rebuild();
+  $('time').textContent = fmt(0) + ' / ' + fmt(S.duration);
+}
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" integrity="sha384-vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre" crossorigin="anonymous" onerror="var s=document.createElement('script');s.src='https://unpkg.com/@tensorflow/tfjs@4.22.0/dist/tf.min.js';s.integrity=this.integrity;s.crossOrigin='anonymous';document.body.appendChild(s)"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
